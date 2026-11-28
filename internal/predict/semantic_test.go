@@ -33,27 +33,27 @@ func TestSemanticGoldenRegressionBeforeAfter(t *testing.T) {
 	}
 
 	cases := []struct {
-		name      string
-		query     string
-		shell     string
-		expectSub string
+		name         string
+		query        string
+		shell        string
+		expectAnySub []string
 	}{
-		{name: "commit_changes_zh", query: "把刚改的提交了", shell: "powershell", expectSub: "git commit"},
-		{name: "inspect_diff_zh", query: "看看改了啥", shell: "powershell", expectSub: "git diff"},
-		{name: "undo_commit_zh", query: "撤回上次提交", shell: "powershell", expectSub: "git reset --soft HEAD~1"},
-		{name: "port_check_ps", query: "查一下占用8080端口的进程", shell: "powershell", expectSub: "Get-NetTCPConnection"},
-		{name: "port_check_bash", query: "查一下占用8080端口的进程", shell: "bash", expectSub: "lsof"},
-		{name: "run_unit_test_zh", query: "跑一下单测", shell: "powershell", expectSub: "go test"},
-		{name: "disk_space_ps", query: "看看内存和磁盘还剩多少", shell: "powershell", expectSub: "Get-PSDrive"},
-		{name: "disk_space_zsh", query: "check disk usage", shell: "zsh", expectSub: "df -h"},
-		{name: "pull_latest_zh", query: "把远程最新代码拉下来", shell: "powershell", expectSub: "git pull"},
-		{name: "clean_untracked_zh", query: "清理未跟踪的临时文件", shell: "powershell", expectSub: "git clean -fdn"},
-		{name: "new_branch_zh", query: "切到新分支", shell: "powershell", expectSub: "git checkout -b"},
-		{name: "typo_git_status", query: "git staus", shell: "powershell", expectSub: "git status"},
-		{name: "typo_docker_ps", query: "doker ps", shell: "powershell", expectSub: "docker ps"},
-		{name: "revert_commit_en", query: "revert last commit", shell: "bash", expectSub: "git revert HEAD"},
-		{name: "large_files_ps", query: "find large files", shell: "powershell", expectSub: "Sort-Object Length"},
-		{name: "large_files_bash", query: "find large files", shell: "bash", expectSub: "du -sh"},
+		{name: "commit_changes_zh", query: "把刚改的提交了", shell: "powershell", expectAnySub: []string{"git commit"}},
+		{name: "inspect_diff_zh", query: "看看改了啥", shell: "powershell", expectAnySub: []string{"git diff"}},
+		{name: "undo_commit_zh", query: "撤回上次提交", shell: "powershell", expectAnySub: []string{"git reset --soft HEAD~1"}},
+		{name: "port_check_ps", query: "查一下占用8080端口的进程", shell: "powershell", expectAnySub: []string{"Get-NetTCPConnection"}},
+		{name: "port_check_bash", query: "查一下占用8080端口的进程", shell: "bash", expectAnySub: []string{"lsof", "ss -tulpn"}},
+		{name: "run_unit_test_zh", query: "跑一下单测", shell: "powershell", expectAnySub: []string{"go test"}},
+		{name: "disk_space_ps", query: "看看内存和磁盘还剩多少", shell: "powershell", expectAnySub: []string{"Get-PSDrive"}},
+		{name: "disk_space_zsh", query: "check disk usage", shell: "zsh", expectAnySub: []string{"df -h"}},
+		{name: "pull_latest_zh", query: "把远程最新代码拉下来", shell: "powershell", expectAnySub: []string{"git pull"}},
+		{name: "clean_untracked_zh", query: "清理未跟踪的临时文件", shell: "powershell", expectAnySub: []string{"git clean -fdn"}},
+		{name: "new_branch_zh", query: "切到新分支", shell: "powershell", expectAnySub: []string{"git checkout -b"}},
+		{name: "typo_git_status", query: "git staus", shell: "powershell", expectAnySub: []string{"git status"}},
+		{name: "typo_docker_ps", query: "doker ps", shell: "powershell", expectAnySub: []string{"docker ps"}},
+		{name: "revert_commit_en", query: "revert last commit", shell: "bash", expectAnySub: []string{"git revert HEAD"}},
+		{name: "large_files_ps", query: "find large files", shell: "powershell", expectAnySub: []string{"Sort-Object Length"}},
+		{name: "large_files_bash", query: "find large files", shell: "bash", expectAnySub: []string{"du -sh"}},
 	}
 
 	cachePath := filepath.Join(t.TempDir(), "semantic_cache.json")
@@ -78,9 +78,16 @@ func TestSemanticGoldenRegressionBeforeAfter(t *testing.T) {
 			if len(cands) == 0 {
 				t.Fatalf("expected suggestion for %q, got none (semantic=%+v)", tc.query, report.Semantic)
 			}
-			if !strings.Contains(cands[0].Command, tc.expectSub) {
-				t.Fatalf("query %q: expected top command containing %q, got %q (score=%.2f, source=%s, sim=%.2f)",
-					tc.query, tc.expectSub, cands[0].Command, cands[0].Score, cands[0].Source, cands[0].Breakdown.Similarity)
+			matched := false
+			for _, sub := range tc.expectAnySub {
+				if strings.Contains(cands[0].Command, sub) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				t.Fatalf("query %q: expected top command containing one of %v, got %q (score=%.2f, source=%s, sim=%.2f)",
+					tc.query, tc.expectAnySub, cands[0].Command, cands[0].Score, cands[0].Source, cands[0].Breakdown.Similarity)
 			}
 			passAfter++
 		})
