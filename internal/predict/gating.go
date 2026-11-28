@@ -179,6 +179,10 @@ func looksLikeConcatenatedCommandCandidate(command string) bool {
 	lower := strings.ToLower(strings.TrimSpace(command))
 	for _, phrase := range []string{
 		"winget install",
+		"brew install",
+		"apt install",
+		"dnf install",
+		"pacman -s",
 		"cliai predict",
 		"npm install",
 		"pnpm install",

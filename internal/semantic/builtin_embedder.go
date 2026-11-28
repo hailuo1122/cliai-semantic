@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	conceptDim = 48
+	conceptDim = 54
 	ngramDim   = 96
 	builtinDim = conceptDim + ngramDim
 )
@@ -74,13 +74,13 @@ var builtinConcepts = []conceptSpec{
 		"stash", "git stash", "暂存修改", "临时保存", "收起改动", "stash pop",
 	}},
 	// 11: Network / port / process listening
-	{id: 11, weight: 2.5, phrases: []string{
-		"port", "端口", "占用", "监听", "listening", "lsof", "netstat", "ss", "nettcpconnection",
-		"get-nettcpconnection", "pid", "哪个进程", "端口进程", "占用端口", "8080", "3000", "5432",
+	{id: 11, weight: 2.8, phrases: []string{
+		"port", "端口", "占用", "占着", "监听", "listening", "lsof", "netstat", "ss", "ss -tulpn", "nettcpconnection",
+		"get-nettcpconnection", "pid", "哪个进程", "端口进程", "占用端口", "占着端口", "8080", "3000", "5432",
 	}},
 	// 12: Process list / kill / inspect running processes
-	{id: 12, weight: 2.0, phrases: []string{
-		"process", "进程", "tasklist", "get-process", "ps aux", "top", "htop", "kill", "stop-process", "结束进程",
+	{id: 12, weight: 1.8, phrases: []string{
+		"process", "进程列表", "tasklist", "get-process", "ps aux", "top", "htop", "kill", "pkill", "killall", "stop-process", "结束进程", "运行中进程", "看进程", "查进程",
 	}},
 	// 13: Test / unit test
 	{id: 13, weight: 2.5, phrases: []string{
@@ -103,7 +103,7 @@ var builtinConcepts = []conceptSpec{
 	}},
 	// 17: Memory / RAM usage
 	{id: 17, weight: 2.3, phrases: []string{
-		"memory", "ram", "free -h", "内存", "剩余内存", "内存占用", "get-ciminstance", "win32_operatingsystem",
+		"memory", "ram", "free -h", "vm_stat", "内存", "剩余内存", "内存占用", "get-ciminstance", "win32_operatingsystem",
 	}},
 	// 18: Large files / sort by size
 	{id: 18, weight: 2.6, phrases: []string{
@@ -116,16 +116,16 @@ var builtinConcepts = []conceptSpec{
 	}},
 	// 20: Package install / dependencies
 	{id: 20, weight: 2.1, phrases: []string{
-		"install", "deps", "dependencies", "package", "winget", "brew", "apt", "pip", "npm install", "pnpm install",
+		"install", "deps", "dependencies", "package", "winget", "brew", "apt", "dnf", "pacman", "zypper", "apk", "pip", "npm install", "pnpm install", "bun install",
 		"安装", "装一下", "依赖", "装包",
 	}},
 	// 21: Package uninstall / remove app
 	{id: 21, weight: 2.2, phrases: []string{
-		"uninstall", "卸载", "移除软件", "brew uninstall", "winget uninstall", "apt remove",
+		"uninstall", "卸载", "移除软件", "brew uninstall", "winget uninstall", "apt remove", "dnf remove", "pacman -rns", "zypper remove", "apk del",
 	}},
 	// 22: Package upgrade / update
 	{id: 22, weight: 2.1, phrases: []string{
-		"upgrade", "update", "升级", "更新软件", "winget upgrade", "brew upgrade", "apt upgrade",
+		"upgrade", "update", "升级", "更新软件", "winget upgrade", "brew upgrade", "apt upgrade", "dnf upgrade", "pacman -syu", "zypper update", "apk upgrade",
 	}},
 	// 23: File search / grep text inside files
 	{id: 23, weight: 2.2, phrases: []string{
@@ -193,6 +193,27 @@ var builtinConcepts = []conceptSpec{
 	{id: 46, weight: 0.8, phrases: []string{"ctx:proj_git"}},
 	// 47: Typo-resilient CLI command family hints
 	{id: 47, weight: 1.2, phrases: []string{"cli_command_typo"}},
+	// 48: System services / daemon management (systemd, launchd, brew services)
+	{id: 48, weight: 2.4, phrases: []string{
+		"systemctl", "systemd", "launchctl", "launchd", "brew services", "service", "services", "daemon",
+		"后台服务", "系统服务", "服务状态", "运行的服务", "守护进程", "list services",
+	}},
+	// 49: System / service logs (journalctl, tail -f)
+	{id: 49, weight: 2.4, phrases: []string{
+		"journalctl", "tail -f", "service logs", "system logs", "syslog", "看日志", "查日志", "系统日志", "服务日志", "实时日志", "跟踪日志", "follow logs",
+	}},
+	// 50: Network interface / local IP address (ip addr, ifconfig)
+	{id: 50, weight: 2.4, phrases: []string{
+		"ip addr", "ip -brief addr", "ifconfig", "inet", "ip address", "本机ip", "查看ip", "查ip", "内网ip", "网卡", "网络地址", "my ip", "local ip",
+	}},
+	// 51: Open folder in desktop file manager (Finder / xdg-open)
+	{id: 51, weight: 2.3, phrases: []string{
+		"open .", "xdg-open", "finder", "访达", "文件管理器", "打开当前目录", "打开文件夹", "open folder", "open in finder",
+	}},
+	// 52: Rust / Cargo ecosystem
+	{id: 52, weight: 0.9, phrases: []string{"rust", "cargo", "cargo.toml", "cargo test", "cargo build", "cargo run"}},
+	// 53: macOS / Linux package cache & maintenance
+	{id: 53, weight: 2.0, phrases: []string{"brew cleanup", "brew list", "apt autoremove", "清理缓存", "清理依赖", "已安装软件", "软件列表"}},
 }
 
 // knownCLITokens are common command tokens used for fast edit-distance typo recovery.
@@ -201,9 +222,11 @@ var knownCLITokens = []string{
 	"docker", "compose", "ps", "images", "logs", "exec", "prune",
 	"kubectl", "get", "pods", "describe", "apply",
 	"go", "test", "build", "run", "vet", "mod",
-	"npm", "pnpm", "yarn", "install", "dev",
-	"python", "pytest", "pip", "cargo", "make",
-	"grep", "find", "ls", "cat", "cd", "df", "du", "lsof", "netstat", "curl", "tar", "ssh",
+	"npm", "pnpm", "yarn", "bun", "install", "dev",
+	"python", "python3", "pytest", "pip", "cargo", "make",
+	"brew", "apt", "dnf", "pacman", "zypper", "apk",
+	"systemctl", "journalctl", "launchctl", "ifconfig", "vm_stat", "tail", "chmod", "chown",
+	"grep", "find", "ls", "cat", "cd", "df", "du", "lsof", "netstat", "ss", "curl", "tar", "ssh",
 }
 
 // BuiltinEmbedder is a zero-dependency, 100% offline, deterministic bilingual

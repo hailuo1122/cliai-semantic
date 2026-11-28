@@ -276,12 +276,12 @@ jobs:
             goarch: arm64
             asset_dir: linux-arm64
             artifact: cliai_Linux_ARM64.tar.gz
-          - runner: macos-14
+          - runner: macos-latest
             goos: darwin
             goarch: amd64
             asset_dir: darwin-amd64
             artifact: cliai_macOS_x86_64.tar.gz
-          - runner: macos-14
+          - runner: macos-latest
             goos: darwin
             goarch: arm64
             asset_dir: darwin-arm64

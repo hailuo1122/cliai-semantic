@@ -49,8 +49,6 @@ func defaultShell() string {
 	switch runtime.GOOS {
 	case "windows":
 		return "powershell"
-	case "darwin":
-		return "zsh"
 	default:
 		if shell := filepath.Base(strings.TrimSpace(os.Getenv("SHELL"))); shell != "" {
 			switch shell {
@@ -59,6 +57,9 @@ func defaultShell() string {
 			case "bash", "zsh", "fish":
 				return shell
 			}
+		}
+		if runtime.GOOS == "darwin" {
+			return "zsh"
 		}
 		return "bash"
 	}
@@ -81,14 +82,44 @@ func defaultHistoryPath(shell string) string {
 		}
 		return filepath.Join(home, ".local", "share", "powershell", "PSReadLine", "ConsoleHost_history.txt")
 	case "zsh":
+		if v := expandUserPath(strings.TrimSpace(os.Getenv("HISTFILE"))); v != "" {
+			return v
+		}
+		if zdotdir := expandUserPath(strings.TrimSpace(os.Getenv("ZDOTDIR"))); zdotdir != "" {
+			return filepath.Join(zdotdir, ".zsh_history")
+		}
 		return filepath.Join(home, ".zsh_history")
 	case "fish":
+		if xdgData := expandUserPath(strings.TrimSpace(os.Getenv("XDG_DATA_HOME"))); xdgData != "" {
+			return filepath.Join(xdgData, "fish", "fish_history")
+		}
 		return filepath.Join(home, ".local", "share", "fish", "fish_history")
 	case "bash":
 		fallthrough
 	default:
+		if v := expandUserPath(strings.TrimSpace(os.Getenv("HISTFILE"))); v != "" && strings.Contains(strings.ToLower(filepath.Base(v)), "bash") {
+			return v
+		}
 		return filepath.Join(home, ".bash_history")
 	}
+}
+
+func expandUserPath(path string) string {
+	if path == "" {
+		return ""
+	}
+	if path == "~" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return home
+		}
+		return path
+	}
+	if strings.HasPrefix(path, "~/") || strings.HasPrefix(path, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, path[2:])
+		}
+	}
+	return path
 }
 
 func Default() *Config {
@@ -110,6 +141,9 @@ func Default() *Config {
 }
 
 func configDir() (string, error) {
+	if xdg := expandUserPath(strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME"))); xdg != "" {
+		return filepath.Join(xdg, "cliai"), nil
+	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err

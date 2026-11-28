@@ -221,11 +221,20 @@ func applyProjectMarker(ctx *Context, typeSet map[string]struct{}, name string) 
 		if ctx.PackageManager == "" {
 			ctx.PackageManager = "npm"
 		}
+	case "bun.lockb", "bun.lock":
+		typeSet["node"] = struct{}{}
+		if ctx.PackageManager == "" {
+			ctx.PackageManager = "bun"
+		}
 	case "yarn.lock":
 		typeSet["node"] = struct{}{}
 		if ctx.PackageManager == "" {
 			ctx.PackageManager = "yarn"
 		}
+	case "cargo.toml":
+		typeSet["rust"] = struct{}{}
+	case "makefile", "gnumakefile":
+		typeSet["make"] = struct{}{}
 	case "requirements.txt", "pyproject.toml":
 		typeSet["python"] = struct{}{}
 	case "dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml":

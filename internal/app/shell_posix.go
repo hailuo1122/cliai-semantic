@@ -5,12 +5,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
 const (
 	bashIntegrationMarker = "# >>> cliai bash integration >>>"
 	zshIntegrationMarker  = "# >>> cliai zsh integration >>>"
+	fishIntegrationMarker = "# >>> cliai fish integration >>>"
 	integrationEndMarker  = "# <<< cliai shell integration <<<"
 )
 
@@ -52,6 +54,8 @@ func shellInitSnippet(shell string) (string, error) {
 		return bashSnippet(), nil
 	case "zsh":
 		return zshSnippet(), nil
+	case "fish":
+		return fishSnippet(), nil
 	default:
 		return "", fmt.Errorf("unsupported shell: %s", shell)
 	}
@@ -65,19 +69,52 @@ func shellProfilePath(shell string) (string, error) {
 
 	switch strings.ToLower(strings.TrimSpace(shell)) {
 	case "bash":
-		return filepath.Join(home, ".bashrc"), nil
+		return bashProfilePathForOS(home, runtime.GOOS), nil
 	case "zsh":
+		if zdotdir := strings.TrimSpace(os.Getenv("ZDOTDIR")); zdotdir != "" {
+			if zdotdir == "~" {
+				zdotdir = home
+			} else if strings.HasPrefix(zdotdir, "~/") {
+				zdotdir = filepath.Join(home, zdotdir[2:])
+			}
+			return filepath.Join(zdotdir, ".zshrc"), nil
+		}
 		return filepath.Join(home, ".zshrc"), nil
+	case "fish":
+		if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+			return filepath.Join(xdg, "fish", "conf.d", "cliai.fish"), nil
+		}
+		return filepath.Join(home, ".config", "fish", "conf.d", "cliai.fish"), nil
 	default:
 		return "", fmt.Errorf("unsupported shell profile: %s", shell)
 	}
 }
 
-func shellIntegrationMarker(shell string) string {
-	if strings.EqualFold(strings.TrimSpace(shell), "zsh") {
-		return zshIntegrationMarker
+func bashProfilePathForOS(home string, goos string) string {
+	// On macOS, Terminal.app and iTerm2 launch login bash shells which read
+	// ~/.bash_profile rather than ~/.bashrc unless ~/.bash_profile sources ~/.bashrc.
+	if goos == "darwin" {
+		bashProfile := filepath.Join(home, ".bash_profile")
+		bashrc := filepath.Join(home, ".bashrc")
+		if _, err := os.Stat(bashProfile); err == nil {
+			return bashProfile
+		}
+		if _, err := os.Stat(bashrc); err != nil {
+			return bashProfile
+		}
 	}
-	return bashIntegrationMarker
+	return filepath.Join(home, ".bashrc")
+}
+
+func shellIntegrationMarker(shell string) string {
+	switch strings.ToLower(strings.TrimSpace(shell)) {
+	case "zsh":
+		return zshIntegrationMarker
+	case "fish":
+		return fishIntegrationMarker
+	default:
+		return bashIntegrationMarker
+	}
 }
 
 func shellIntegrationBlock(shell string, snippet string) string {
@@ -144,14 +181,31 @@ func bashSnippet() string {
     READLINE_POINT=${#READLINE_LINE}
   }
 
-  csg() { cliai predict --shell bash --limit 5 -- "$*"; }
-  csi() { cliai predict --shell bash --interactive --copy -- "$*"; }
-  csc() { cliai predict --shell bash --command-only -- "$*"; }
+  __cliai_bash_semantic_replace() {
+    local buffer="${READLINE_LINE}"
+    local suggestion
+    if [[ -z "${buffer//[[:space:]]/}" ]]; then
+      return 0
+    fi
+
+    suggestion="$(CLIAI_SHELL=bash cliai predict --shell bash --semantic --command-only --cwd "$PWD" -- "$buffer" 2>/dev/null)" || return 0
+    if [[ -z "${suggestion}" || "${suggestion}" == "${buffer}" ]]; then
+      return 0
+    fi
+
+    READLINE_LINE="${suggestion}"
+    READLINE_POINT=${#READLINE_LINE}
+  }
+
+  csg() { cliai predict --shell bash --cwd "$PWD" --limit 5 -- "$*"; }
+  csi() { cliai predict --shell bash --cwd "$PWD" --interactive --copy -- "$*"; }
+  csc() { cliai predict --shell bash --cwd "$PWD" --semantic --command-only -- "$*"; }
 
   bind -x '"\e[1;3C":__cliai_bash_accept'
   bind -x '"\e[1;4C":__cliai_bash_accept_word'
   bind -x '"\e\e[C":__cliai_bash_accept'
   bind -x '"\ef":__cliai_bash_accept_word'
+  bind -x '"\C-g":__cliai_bash_semantic_replace'
 fi`
 }
 
@@ -256,9 +310,27 @@ func zshSnippet() string {
     __cliai_zsh_refresh
   }
 
-  csg() { cliai predict --shell zsh --limit 5 -- "$*"; }
-  csi() { cliai predict --shell zsh --interactive --copy -- "$*"; }
-  csc() { cliai predict --shell zsh --command-only -- "$*"; }
+  __cliai_zsh_semantic_replace() {
+    emulate -L zsh
+    if [[ -z "${BUFFER//[[:space:]]/}" ]]; then
+      return
+    fi
+
+    local suggestion
+    suggestion="$(CLIAI_SHELL=zsh cliai predict --shell zsh --semantic --command-only --cwd "$PWD" -- "$BUFFER" 2>/dev/null)"
+    if [[ -z "$suggestion" || "$suggestion" == "$BUFFER" ]]; then
+      return
+    fi
+
+    __cliai_zsh_clear
+    BUFFER="$suggestion"
+    CURSOR=${#BUFFER}
+    __cliai_zsh_last_buffer="$BUFFER"
+  }
+
+  csg() { cliai predict --shell zsh --cwd "$PWD" --limit 5 -- "$*"; }
+  csi() { cliai predict --shell zsh --cwd "$PWD" --interactive --copy -- "$*"; }
+  csc() { cliai predict --shell zsh --cwd "$PWD" --semantic --command-only -- "$*"; }
 
   autoload -Uz add-zle-hook-widget
   add-zle-hook-widget line-pre-redraw __cliai_zsh_refresh
@@ -267,10 +339,45 @@ func zshSnippet() string {
 
   zle -N __cliai_zsh_accept
   zle -N __cliai_zsh_accept_word
+  zle -N __cliai_zsh_semantic_replace
 
   bindkey '^[[C' __cliai_zsh_accept
+  bindkey '^[OC' __cliai_zsh_accept
   bindkey '^[[1;3C' __cliai_zsh_accept
   bindkey '^[f' __cliai_zsh_accept_word
   bindkey '^[[1;4C' __cliai_zsh_accept_word
+  bindkey '^G' __cliai_zsh_semantic_replace
 fi`
+}
+
+func fishSnippet() string {
+	return `if not set -q __CLIAI_FISH_LOADED
+  set -g __CLIAI_FISH_LOADED 1
+
+  function __cliai_fish_semantic_replace
+    set -l buffer (commandline)
+    if test -z (string trim -- "$buffer")
+      return
+    end
+    set -l suggestion (env CLIAI_SHELL=fish cliai predict --shell fish --semantic --command-only --cwd "$PWD" -- "$buffer" 2>/dev/null)
+    if test -n "$suggestion" -a "$suggestion" != "$buffer"
+      commandline --replace -- "$suggestion"
+      commandline --cursor (string length -- "$suggestion")
+    end
+  end
+
+  function csg
+    cliai predict --shell fish --cwd "$PWD" --limit 5 -- (string join ' ' -- $argv)
+  end
+
+  function csi
+    cliai predict --shell fish --cwd "$PWD" --interactive --copy -- (string join ' ' -- $argv)
+  end
+
+  function csc
+    cliai predict --shell fish --cwd "$PWD" --semantic --command-only -- (string join ' ' -- $argv)
+  end
+
+  bind \cg __cliai_fish_semantic_replace
+end`
 }

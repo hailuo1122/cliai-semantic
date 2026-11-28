@@ -80,6 +80,7 @@ func runPredict(args []string, stdout io.Writer, stderr io.Writer) int {
 		command     = fs.Bool("command-only", false, "print only the selected or top command")
 		interactive = fs.Bool("interactive", false, "interactively choose a suggestion")
 		realtime    = fs.Bool("realtime", false, "run on realtime fast path (semantic disabled unless semantic.realtime_enabled=true)")
+		forceSem    = fs.Bool("semantic", false, "enable local semantic fallback even with --command-only")
 		noSemantic  = fs.Bool("no-semantic", false, "disable local semantic fallback for this invocation")
 	)
 	if err := fs.Parse(args); err != nil {
@@ -94,13 +95,17 @@ func runPredict(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	// Fast/slow path separation:
 	// - Inline shell hooks invoke `cliai predict --command-only` (or `--realtime`), which stays
-	//   millisecond-level with semantics disabled by default unless `semantic.realtime_enabled=true`.
+	//   millisecond-level with semantics disabled by default unless `semantic.realtime_enabled=true`
+	//   or `--semantic` is explicitly passed (e.g., Ctrl+G semantic replace / `csc`).
 	// - Explicit `cliai predict` and `cliai predict --interactive` enable local semantic fallback
 	//   when `semantic.enabled=true` and `--no-semantic` is not set.
-	isRealtimePath := *realtime || (*command && !*interactive)
+	isRealtimePath := *realtime || (*command && !*interactive && !*forceSem)
 	semanticEnabled := cfg.Semantic.Enabled && !*noSemantic
 	if isRealtimePath {
 		semanticEnabled = cfg.Semantic.Enabled && cfg.Semantic.RealtimeEnabled && !*noSemantic
+	}
+	if *forceSem && !*noSemantic {
+		semanticEnabled = true
 	}
 
 	projectCtx, err := project.DetectWithOptions(*useCWD, project.DetectOptions{
@@ -246,7 +251,7 @@ func runPredict(args []string, stdout io.Writer, stderr io.Writer) int {
 
 func runHistory(args []string, stdout io.Writer, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: cliai history import [--file path]")
+		fmt.Fprintln(stderr, "usage: cliai history import [--file path] [--shell bash|zsh|fish|powershell]")
 		return 1
 	}
 	switch args[0] {
@@ -254,6 +259,7 @@ func runHistory(args []string, stdout io.Writer, stderr io.Writer) int {
 		fs := flag.NewFlagSet("history import", flag.ContinueOnError)
 		fs.SetOutput(stderr)
 		file := fs.String("file", "", "history file to import")
+		shell := fs.String("shell", "", "shell format (powershell, bash, zsh, fish)")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 1
 		}
@@ -264,16 +270,26 @@ func runHistory(args []string, stdout io.Writer, stderr io.Writer) int {
 			return 1
 		}
 
+		targetShell := strings.TrimSpace(*shell)
+		if targetShell == "" {
+			targetShell = cfg.Shell
+		}
+		targetShell = normalizeShell(targetShell)
+
 		source := strings.TrimSpace(*file)
 		if source == "" {
-			source = cfg.HistoryPath
+			if strings.TrimSpace(*shell) != "" && targetShell != normalizeShell(cfg.Shell) {
+				source = config.DefaultHistoryPath(targetShell)
+			} else {
+				source = cfg.HistoryPath
+			}
 		}
 		if source == "" {
 			fmt.Fprintln(stderr, "history path is empty")
 			return 1
 		}
 
-		entries, err := history.Import(source, cfg.Shell, cfg.Local.MaxHistory)
+		entries, err := history.Import(source, targetShell, cfg.Local.MaxHistory)
 		if err != nil {
 			fmt.Fprintf(stderr, "import history: %v\n", err)
 			return 1
@@ -449,7 +465,7 @@ func runShell(args []string, stdout io.Writer, stderr io.Writer) int {
 		targetShell = "powershell"
 	}
 	switch targetShell {
-	case "powershell", "powershell-helpers", "bash", "zsh":
+	case "powershell", "powershell-helpers", "bash", "zsh", "fish":
 	default:
 		printShellUsage(stderr)
 		return 1
@@ -504,25 +520,35 @@ func runSelftest(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	type result struct {
-		Version     string          `json:"version"`
-		Commit      string          `json:"commit"`
-		BuildDate   string          `json:"build_date"`
-		ConfigOK    bool            `json:"config_ok"`
-		CachePathOK bool            `json:"cache_path_ok"`
-		FeedbackOK  bool            `json:"feedback_path_ok"`
-		Semantic    semanticStatus  `json:"semantic"`
-		ProjectCtx  project.Context `json:"project_context"`
-		Errors      []string        `json:"errors,omitempty"`
-		HistoryPath string          `json:"history_path"`
+		Version        string          `json:"version"`
+		Commit         string          `json:"commit"`
+		BuildDate      string          `json:"build_date"`
+		OS             string          `json:"os"`
+		Arch           string          `json:"arch"`
+		Shell          string          `json:"shell,omitempty"`
+		PackageManager string          `json:"package_manager,omitempty"`
+		ClipboardTool  string          `json:"clipboard_tool,omitempty"`
+		ConfigOK       bool            `json:"config_ok"`
+		CachePathOK    bool            `json:"cache_path_ok"`
+		FeedbackOK     bool            `json:"feedback_path_ok"`
+		Semantic       semanticStatus  `json:"semantic"`
+		ProjectCtx     project.Context `json:"project_context"`
+		Errors         []string        `json:"errors,omitempty"`
+		HistoryPath    string          `json:"history_path"`
 	}
 
+	clipName, _, _ := clipboardCommand(runtime.GOOS, exec.LookPath)
 	out := result{
-		Version:     Version,
-		Commit:      Commit,
-		BuildDate:   BuildDate,
-		ConfigOK:    configErr == nil,
-		CachePathOK: cacheErr == nil && strings.TrimSpace(cachePath) != "",
-		FeedbackOK:  feedbackErr == nil && strings.TrimSpace(feedbackPath) != "",
+		Version:        Version,
+		Commit:         Commit,
+		BuildDate:      BuildDate,
+		OS:             runtime.GOOS,
+		Arch:           runtime.GOARCH,
+		PackageManager: predict.ActivePackageManagerName(),
+		ClipboardTool:  clipName,
+		ConfigOK:       configErr == nil,
+		CachePathOK:    cacheErr == nil && strings.TrimSpace(cachePath) != "",
+		FeedbackOK:     feedbackErr == nil && strings.TrimSpace(feedbackPath) != "",
 		Semantic: semanticStatus{
 			CachePathOK: semCacheErr == nil && strings.TrimSpace(semCachePath) != "",
 			LazyLoaded:  false,
@@ -530,6 +556,7 @@ func runSelftest(args []string, stdout io.Writer, stderr io.Writer) int {
 		ProjectCtx: projectCtx,
 	}
 	if configErr == nil {
+		out.Shell = cfg.Shell
 		out.HistoryPath = cfg.HistoryPath
 		out.Semantic.Enabled = cfg.Semantic.Enabled
 		out.Semantic.RealtimeEnabled = cfg.Semantic.RealtimeEnabled
@@ -561,8 +588,8 @@ func runSelftest(args []string, stdout io.Writer, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stdout, string(data))
 	} else {
-		fmt.Fprintf(stdout, "version: %s\ncommit: %s\nbuild_date: %s\nconfig_ok: %t\ncache_path_ok: %t\nfeedback_path_ok: %t\nsemantic_enabled: %t\nsemantic_realtime_enabled: %t\nsemantic_threshold: %.2f\nproject_types: %s\n",
-			out.Version, out.Commit, out.BuildDate, out.ConfigOK, out.CachePathOK, out.FeedbackOK, out.Semantic.Enabled, out.Semantic.RealtimeEnabled, out.Semantic.Threshold, strings.Join(out.ProjectCtx.ProjectTypes, ","))
+		fmt.Fprintf(stdout, "version: %s\ncommit: %s\nbuild_date: %s\nos: %s/%s\nshell: %s\npackage_manager: %s\nclipboard_tool: %s\nconfig_ok: %t\ncache_path_ok: %t\nfeedback_path_ok: %t\nsemantic_enabled: %t\nsemantic_realtime_enabled: %t\nsemantic_threshold: %.2f\nproject_types: %s\n",
+			out.Version, out.Commit, out.BuildDate, out.OS, out.Arch, out.Shell, out.PackageManager, out.ClipboardTool, out.ConfigOK, out.CachePathOK, out.FeedbackOK, out.Semantic.Enabled, out.Semantic.RealtimeEnabled, out.Semantic.Threshold, strings.Join(out.ProjectCtx.ProjectTypes, ","))
 	}
 	if len(out.Errors) > 0 {
 		return 1
@@ -680,7 +707,7 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  config set <key> <value> Update config values")
 	fmt.Fprintln(w, "  feedback show            Show accepted suggestions")
 	fmt.Fprintln(w, "  feedback accept          Record a selected suggestion")
-	fmt.Fprintln(w, "  shell init <shell>       Print the shell integration snippet for powershell, bash, or zsh")
+	fmt.Fprintln(w, "  shell init <shell>       Print the shell integration snippet for powershell, bash, zsh, or fish")
 	fmt.Fprintln(w, "  shell install <shell>    Install the shell integration into your profile")
 	fmt.Fprintln(w, "  shell install powershell-helpers  Install only the PowerShell helper aliases (csg/csi/csc)")
 	fmt.Fprintln(w, "  selftest                 Run local smoke checks")
@@ -688,7 +715,7 @@ func printHelp(w io.Writer) {
 }
 
 func printShellUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: cliai shell [init|install] [powershell|powershell-helpers|bash|zsh]")
+	fmt.Fprintln(w, "usage: cliai shell [init|install] [powershell|powershell-helpers|bash|zsh|fish]")
 }
 
 func normalizePredictArgs(args []string) []string {
@@ -708,6 +735,7 @@ func normalizePredictArgs(args []string) []string {
 		"--command-only": true,
 		"--interactive":  true,
 		"--realtime":     true,
+		"--semantic":     true,
 		"--no-semantic":  true,
 	}
 
@@ -864,11 +892,32 @@ func clipboardCommand(goos string, lookPath func(file string) (string, error)) (
 			name string
 			args []string
 		}
-		for _, item := range []candidate{
-			{name: "wl-copy"},
-			{name: "xclip", args: []string{"-selection", "clipboard"}},
-			{name: "xsel", args: []string{"--clipboard", "--input"}},
-		} {
+		candidates := make([]candidate, 0, 4)
+		// Prefer wl-copy when running under Wayland, or xclip/xsel when only X11 DISPLAY is set,
+		// and fall back to clip.exe on WSL2 when no native Linux clipboard utility is installed.
+		if strings.TrimSpace(os.Getenv("WAYLAND_DISPLAY")) != "" {
+			candidates = append(candidates,
+				candidate{name: "wl-copy"},
+				candidate{name: "xclip", args: []string{"-selection", "clipboard"}},
+				candidate{name: "xsel", args: []string{"--clipboard", "--input"}},
+			)
+		} else if strings.TrimSpace(os.Getenv("DISPLAY")) != "" {
+			candidates = append(candidates,
+				candidate{name: "xclip", args: []string{"-selection", "clipboard"}},
+				candidate{name: "xsel", args: []string{"--clipboard", "--input"}},
+				candidate{name: "wl-copy"},
+			)
+		} else {
+			candidates = append(candidates,
+				candidate{name: "wl-copy"},
+				candidate{name: "xclip", args: []string{"-selection", "clipboard"}},
+				candidate{name: "xsel", args: []string{"--clipboard", "--input"}},
+			)
+		}
+		if strings.TrimSpace(os.Getenv("WSL_DISTRO_NAME")) != "" || strings.TrimSpace(os.Getenv("WSL_INTEROP")) != "" {
+			candidates = append(candidates, candidate{name: "clip.exe"})
+		}
+		for _, item := range candidates {
 			if _, err := lookPath(item.name); err == nil {
 				return item.name, item.args, nil
 			}

@@ -71,7 +71,7 @@ func runPredictor(args []string, stdout io.Writer, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	limit := fs.Int("limit", 8, "default number of suggestions to return")
-	shell := fs.String("shell", "powershell", "shell type")
+	shell := fs.String("shell", "", "shell type (defaults to configured shell)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 1
 	}
@@ -144,6 +144,11 @@ func newPredictorService(limit int, shell string) (*predictorService, error) {
 		return nil, err
 	}
 
+	resolvedShell := strings.TrimSpace(shell)
+	if resolvedShell == "" {
+		resolvedShell = cfg.Shell
+	}
+
 	service := &predictorService{
 		cfg:          cfg,
 		engine:       predict.New(),
@@ -151,7 +156,7 @@ func newPredictorService(limit int, shell string) (*predictorService, error) {
 		feedbackPath: feedbackPath,
 		projectCache: map[string]cachedProjectContext{},
 		defaultLimit: limit,
-		shell:        normalizeShell(shell),
+		shell:        normalizeShell(resolvedShell),
 	}
 
 	if err := service.refreshLocked(); err != nil {

@@ -9,6 +9,7 @@ INSTALL_PACKAGE="${CLIAI_INSTALL_PACKAGE:-0}"
 INSTALL_ZSH="${CLIAI_INSTALL_ZSH:-0}"
 ENABLE_ZSH="${CLIAI_ENABLE_ZSH:-0}"
 ENABLE_BASH="${CLIAI_ENABLE_BASH:-0}"
+ENABLE_FISH="${CLIAI_ENABLE_FISH:-0}"
 ENABLE_POWERSHELL="${CLIAI_ENABLE_POWERSHELL:-0}"
 ENABLE_POWERSHELL_HELPERS="${CLIAI_ENABLE_POWERSHELL_HELPERS:-0}"
 SKIP_HISTORY_IMPORT="${CLIAI_SKIP_HISTORY_IMPORT:-0}"
@@ -138,6 +139,12 @@ if is_true "${ENABLE_BASH}"; then
   command -v cliai >/dev/null 2>&1 || fail "cliai is not installed yet; set CLIAI_INSTALL_PACKAGE=1 or install it first."
   run_as_invoking_user cliai shell install bash
   log "Installed bash shell integration."
+fi
+
+if is_true "${ENABLE_FISH}"; then
+  command -v cliai >/dev/null 2>&1 || fail "cliai is not installed yet; set CLIAI_INSTALL_PACKAGE=1 or install it first."
+  run_as_invoking_user cliai shell install fish
+  log "Installed fish shell integration."
 fi
 
 if is_true "${ENABLE_POWERSHELL}"; then

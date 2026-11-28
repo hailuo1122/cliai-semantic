@@ -7,6 +7,19 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ## [Unreleased]
 
 ### Added
+- Deep Linux & macOS adaptation:
+  - Dynamic multi-distro package manager detection (`brew`, `apt`, `dnf`, `pacman`, `zypper`, `apk`) with `CLIAI_PACKAGE_MANAGER` override instead of hardcoding Linux to `apt`
+  - OS-aware builtins and offline semantic concepts for Linux (`systemctl`, `journalctl`, `ss -tulpn`, `free -h`, `ip -brief addr`, `xdg-open .`) and macOS (`open .`, `vm_stat`, `top -l 1`, `launchctl list`, `brew services list`, `brew list`, `brew cleanup`, `ifconfig`)
+  - First-class `fish` shell support (`cliai shell init|install fish`, writing to `~/.config/fish/conf.d/cliai.fish`), plus `Ctrl+G` inline offline semantic prompt replacement across `zsh`, `bash`, and `fish` via `--semantic --command-only`
+  - Native Unix history parsing: `zsh` metafied UTF-8 decoding, extended timestamps, and multiline `\` continuations; `bash` `HISTTIMEFORMAT` timestamp lines; `fish` `when:` timestamps and `\n` unescaping; plus `cliai history import --shell <shell>`
+  - Respect `SHELL` on macOS, `HISTFILE`, `ZDOTDIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, macOS login-shell `~/.bash_profile` detection, and tmux/iTerm2 application-mode right-arrow (`^[OC`) in `zsh`
+  - Wayland/X11/WSL2-aware Linux clipboard detection (`wl-copy`, `xclip`, `xsel`, `clip.exe`), Rust (`Cargo.toml`) / Make (`Makefile`) / Bun (`bun.lock`) project detection, Unix destructive risk rules (`diskutil eraseDisk`, `dd if=`, `mkfs.*`, `shutdown`/`reboot`, `kill -9 -1`), and OS/shell/package-manager/clipboard diagnostics in `cliai selftest`
+  - `CLIAI_ENABLE_FISH` and `CLIAI_AUTO_ENABLE_SHELL` installer options, plus `PATH` setup guidance for `zsh`/`bash`/`fish`
+- Fixed GitHub Release workflow macOS runner (`macos-14` -> `macos-latest`) and updated Homebrew formula generator metadata to `hailuo1122/cliai-semantic`
+
+## [0.3.0] - 2026-11-28
+
+### Added
 - Local-first offline semantic understanding layer (`internal/semantic` + `internal/predict/semantic_layer.go`) with zero cloud dependencies and `CGO_ENABLED=0` compatibility:
   - Built-in bilingual (Chinese/English) CLI semantic encoder with concept alignment, character n-grams, and Damerau-Levenshtein typo recovery (`git staus`, `doker ps`)
   - Optional local model loading (`static_model.json` and zero-CGO Windows ONNX Runtime dynamic loader with pure-Go BERT WordPiece tokenizer) with SHA256 integrity verification

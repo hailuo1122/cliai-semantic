@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestSetShellNormalizesPwsh(t *testing.T) {
 	cfg := Default()
@@ -102,6 +105,27 @@ func TestSetRejectsRemovedOpenAIKeys(t *testing.T) {
 		if err := Set(cfg, key, "test"); err == nil {
 			t.Fatalf("expected removed key %q to be rejected", key)
 		}
+	}
+}
+
+func TestDefaultHistoryPathRespectsUnixEnvVars(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("ZDOTDIR", tmp)
+	t.Setenv("HISTFILE", "")
+	if got := DefaultHistoryPath("zsh"); got != tmp+string(os.PathSeparator)+".zsh_history" {
+		t.Fatalf("expected ZDOTDIR zsh history, got %q", got)
+	}
+
+	customHist := tmp + string(os.PathSeparator) + "custom.zsh_history"
+	t.Setenv("HISTFILE", customHist)
+	if got := DefaultHistoryPath("zsh"); got != customHist {
+		t.Fatalf("expected HISTFILE zsh history, got %q", got)
+	}
+
+	t.Setenv("XDG_DATA_HOME", tmp)
+	wantFish := tmp + string(os.PathSeparator) + "fish" + string(os.PathSeparator) + "fish_history"
+	if got := DefaultHistoryPath("fish"); got != wantFish {
+		t.Fatalf("expected XDG_DATA_HOME fish history %q, got %q", wantFish, got)
 	}
 }
 

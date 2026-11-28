@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -40,23 +41,113 @@ func importFromScanner(scanner *bufio.Scanner, shell string, limit int) ([]Entry
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	type aggregate struct {
-		count int
-		order int
+		count     int
+		order     int
+		timestamp time.Time
 	}
 
 	lineNo := 0
 	agg := map[string]aggregate{}
+	var pendingTimestamp time.Time
+	var lastFishCommand string
+
+	record := func(cmd string, ts time.Time) {
+		current := agg[cmd]
+		current.count++
+		current.order = lineNo
+		if ts.After(current.timestamp) {
+			current.timestamp = ts
+		}
+		agg[cmd] = current
+	}
+
+	var zshPending strings.Builder
+	var zshPendingTS time.Time
+	flushZshPending := func() {
+		if zshPending.Len() == 0 {
+			return
+		}
+		combined := zshPending.String()
+		ts := zshPendingTS
+		zshPending.Reset()
+		zshPendingTS = time.Time{}
+		if clean, ok := sanitizeCommand(combined); ok {
+			record(clean, ts)
+		}
+	}
+
 	for scanner.Scan() {
 		lineNo++
-		line, ok := normalizeHistoryLine(scanner.Text(), shell)
+		raw := scanner.Text()
+
+		switch shell {
+		case "zsh":
+			raw = decodeZshMetafied(raw)
+			if zshPending.Len() > 0 {
+				continued := strings.HasSuffix(raw, `\`)
+				part := strings.TrimSuffix(raw, `\`)
+				zshPending.WriteString(" ")
+				zshPending.WriteString(strings.TrimSpace(part))
+				if !continued {
+					flushZshPending()
+				}
+				continue
+			}
+			cmdText, ts := parseZshHistoryLine(raw)
+			if strings.HasSuffix(cmdText, `\`) {
+				zshPending.WriteString(strings.TrimSpace(strings.TrimSuffix(cmdText, `\`)))
+				zshPendingTS = ts
+				continue
+			}
+			if clean, ok := sanitizeCommand(cmdText); ok {
+				record(clean, ts)
+			}
+			continue
+		case "bash":
+			trimmed := strings.TrimSpace(raw)
+			if ts, ok := parseBashTimestampLine(trimmed); ok {
+				pendingTimestamp = ts
+				continue
+			}
+			ts := pendingTimestamp
+			pendingTimestamp = time.Time{}
+			if clean, ok := sanitizeCommand(raw); ok {
+				record(clean, ts)
+			}
+			continue
+		case "fish":
+			trimmed := strings.TrimSpace(raw)
+			if strings.HasPrefix(trimmed, "- cmd:") {
+				rawCmd := strings.TrimSpace(strings.TrimPrefix(trimmed, "- cmd:"))
+				unescaped := unescapeFishHistoryCommand(rawCmd)
+				if clean, ok := sanitizeCommand(unescaped); ok {
+					record(clean, time.Time{})
+					lastFishCommand = clean
+				} else {
+					lastFishCommand = ""
+				}
+				continue
+			}
+			if lastFishCommand != "" && strings.HasPrefix(trimmed, "when:") {
+				if sec, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(trimmed, "when:")), 10, 64); err == nil && sec > 0 {
+					ts := time.Unix(sec, 0)
+					if current, ok := agg[lastFishCommand]; ok && ts.After(current.timestamp) {
+						current.timestamp = ts
+						agg[lastFishCommand] = current
+					}
+				}
+			}
+			continue
+		}
+
+		line, ok := normalizeHistoryLine(raw, shell)
 		if !ok {
 			continue
 		}
-		current := agg[line]
-		current.count++
-		current.order = lineNo
-		agg[line] = current
+		record(line, time.Time{})
 	}
+	flushZshPending()
+
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read history: %w", err)
 	}
@@ -64,11 +155,15 @@ func importFromScanner(scanner *bufio.Scanner, shell string, limit int) ([]Entry
 	now := time.Now()
 	entries := make([]Entry, 0, len(agg))
 	for command, item := range agg {
-		recencyMinutes := max(1, lineNo-item.order)
+		lastUsed := item.timestamp
+		if lastUsed.IsZero() {
+			recencyMinutes := max(1, lineNo-item.order)
+			lastUsed = now.Add(-time.Duration(recencyMinutes) * time.Minute)
+		}
 		entries = append(entries, Entry{
 			Command:  command,
 			Count:    item.count,
-			LastUsed: now.Add(-time.Duration(recencyMinutes) * time.Minute),
+			LastUsed: lastUsed,
 			Source:   shell + "-history",
 		})
 	}
@@ -84,6 +179,78 @@ func importFromScanner(scanner *bufio.Scanner, shell string, limit int) ([]Entry
 		entries = entries[:limit]
 	}
 	return entries, nil
+}
+
+// decodeZshMetafied unescapes zsh's 0x83 metafication (used on macOS/Linux when
+// ~/.zsh_history contains UTF-8 / CJK bytes or control characters).
+func decodeZshMetafied(line string) string {
+	if strings.IndexByte(line, 0x83) < 0 {
+		return line
+	}
+	raw := []byte(line)
+	out := make([]byte, 0, len(raw))
+	for i := 0; i < len(raw); i++ {
+		if raw[i] == 0x83 && i+1 < len(raw) {
+			i++
+			out = append(out, raw[i]^0x20)
+			continue
+		}
+		out = append(out, raw[i])
+	}
+	return string(out)
+}
+
+func parseZshHistoryLine(line string) (string, time.Time) {
+	if !strings.HasPrefix(line, ": ") {
+		return line, time.Time{}
+	}
+	semi := strings.Index(line, ";")
+	if semi < 0 || semi >= len(line)-1 {
+		return line, time.Time{}
+	}
+	meta := strings.TrimSpace(line[2:semi])
+	if colon := strings.Index(meta, ":"); colon > 0 {
+		if sec, err := strconv.ParseInt(strings.TrimSpace(meta[:colon]), 10, 64); err == nil && sec > 0 {
+			return line[semi+1:], time.Unix(sec, 0)
+		}
+	}
+	return line[semi+1:], time.Time{}
+}
+
+func parseBashTimestampLine(trimmed string) (time.Time, bool) {
+	if !strings.HasPrefix(trimmed, "#") || len(trimmed) < 10 {
+		return time.Time{}, false
+	}
+	sec, err := strconv.ParseInt(trimmed[1:], 10, 64)
+	if err != nil || sec < 1000000000 {
+		return time.Time{}, false
+	}
+	return time.Unix(sec, 0), true
+}
+
+func unescapeFishHistoryCommand(raw string) string {
+	if !strings.Contains(raw, `\`) {
+		return raw
+	}
+	var b strings.Builder
+	b.Grow(len(raw))
+	for i := 0; i < len(raw); i++ {
+		if raw[i] == '\\' && i+1 < len(raw) {
+			next := raw[i+1]
+			switch next {
+			case 'n':
+				b.WriteByte(' ')
+				i++
+				continue
+			case '\\':
+				b.WriteByte('\\')
+				i++
+				continue
+			}
+		}
+		b.WriteByte(raw[i])
+	}
+	return b.String()
 }
 
 func normalizeShell(shell string) string {
@@ -393,11 +560,14 @@ func commandStartsWithKnownExecutable(line string) bool {
 	}
 	first := strings.ToLower(strings.Trim(fields[0], "\"'`"))
 	known := map[string]struct{}{
-		"git": {}, "go": {}, "docker": {}, "winget": {}, "npm": {}, "pnpm": {}, "yarn": {}, "pip": {}, "python": {},
+		"git": {}, "go": {}, "docker": {}, "winget": {}, "npm": {}, "pnpm": {}, "yarn": {}, "bun": {}, "pip": {}, "pip3": {}, "python": {}, "python3": {},
+		"brew": {}, "apt": {}, "apt-get": {}, "dnf": {}, "pacman": {}, "zypper": {}, "apk": {},
+		"systemctl": {}, "journalctl": {}, "launchctl": {}, "lsof": {}, "ss": {}, "ip": {}, "ifconfig": {}, "vm_stat": {},
+		"df": {}, "du": {}, "free": {}, "ps": {}, "top": {}, "htop": {}, "tail": {}, "head": {}, "tar": {}, "chmod": {}, "chown": {}, "open": {}, "xdg-open": {},
 		"curl": {}, "wget": {}, "irm": {}, "iwr": {}, "kubectl": {}, "cargo": {}, "make": {}, "cmake": {}, "dotnet": {},
 		"powershell": {}, "pwsh": {}, "select-string": {}, "get-content": {}, "get-childitem": {}, "set-location": {},
-		"cat": {}, "grep": {}, "findstr": {}, "ls": {}, "cd": {}, "rm": {}, "del": {}, "code": {}, "write-host": {},
-		"opencode": {}, "claude": {}, "codex": {}, "ssh": {}, "scp": {},
+		"cat": {}, "grep": {}, "rg": {}, "find": {}, "findstr": {}, "ls": {}, "cd": {}, "rm": {}, "del": {}, "code": {}, "write-host": {},
+		"opencode": {}, "claude": {}, "codex": {}, "ssh": {}, "scp": {}, "rsync": {}, "sudo": {},
 	}
 	_, ok := known[first]
 	return ok

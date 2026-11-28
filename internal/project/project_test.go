@@ -58,6 +58,24 @@ func mustWrite(t *testing.T, path string, content string) {
 	}
 }
 
+func TestDetectRecognizesRustMakeAndBun(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"demo\"\n")
+	mustWrite(t, filepath.Join(dir, "Makefile"), "build:\n\tcargo build\n")
+	mustWrite(t, filepath.Join(dir, "bun.lock"), "{}")
+
+	ctx, err := Detect(dir)
+	if err != nil {
+		t.Fatalf("Detect returned error: %v", err)
+	}
+	if !contains(ctx.ProjectTypes, "rust") || !contains(ctx.ProjectTypes, "make") || !contains(ctx.ProjectTypes, "node") {
+		t.Fatalf("expected rust/make/node types, got %#v", ctx.ProjectTypes)
+	}
+	if ctx.PackageManager != "bun" {
+		t.Fatalf("expected bun package manager, got %q", ctx.PackageManager)
+	}
+}
+
 func TestParseGitStatusPorcelainExtractsCountsAndBranch(t *testing.T) {
 	raw := "## main...origin/main\n" +
 		"M  internal/app/app.go\n" +

@@ -14,9 +14,11 @@ BIN_DIR="${CLIAI_INSTALL_BIN_DIR:-${HOME}/.local/bin}"
 BIN_TARGET="${BIN_DIR}/cliai"
 ENABLE_ZSH="${CLIAI_ENABLE_ZSH:-0}"
 ENABLE_BASH="${CLIAI_ENABLE_BASH:-0}"
+ENABLE_FISH="${CLIAI_ENABLE_FISH:-0}"
 ENABLE_POWERSHELL="${CLIAI_ENABLE_POWERSHELL:-0}"
 ENABLE_POWERSHELL_HELPERS="${CLIAI_ENABLE_POWERSHELL_HELPERS:-0}"
 SKIP_HISTORY_IMPORT="${CLIAI_SKIP_HISTORY_IMPORT:-0}"
+AUTO_ENABLE_SHELL="${CLIAI_AUTO_ENABLE_SHELL:-0}"
 
 is_true() {
   case "${1:-}" in
@@ -60,6 +62,15 @@ if ! is_true "${SKIP_HISTORY_IMPORT}"; then
   fi
 fi
 
+if is_true "${AUTO_ENABLE_SHELL}"; then
+  detected_shell="$(basename "${SHELL:-}")"
+  case "${detected_shell}" in
+    zsh) ENABLE_ZSH=1 ;;
+    bash) ENABLE_BASH=1 ;;
+    fish) ENABLE_FISH=1 ;;
+  esac
+fi
+
 if is_true "${ENABLE_ZSH}"; then
   "${BIN_TARGET}" shell install zsh
   echo "Installed zsh shell integration."
@@ -68,6 +79,11 @@ fi
 if is_true "${ENABLE_BASH}"; then
   "${BIN_TARGET}" shell install bash
   echo "Installed bash shell integration."
+fi
+
+if is_true "${ENABLE_FISH}"; then
+  "${BIN_TARGET}" shell install fish
+  echo "Installed fish shell integration."
 fi
 
 if is_true "${ENABLE_POWERSHELL}"; then
@@ -81,7 +97,16 @@ if is_true "${ENABLE_POWERSHELL_HELPERS}"; then
 fi
 
 current_shell="$(basename "${SHELL:-}")"
-if [[ "${current_shell}" == "bash" || "${current_shell}" == "zsh" ]]; then
+if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then
+  echo "Note: ${BIN_DIR} is not currently in PATH. Add this to your shell profile:"
+  if [[ "${current_shell}" == "fish" ]]; then
+    echo "  fish_add_path ${BIN_DIR}"
+  else
+    echo "  export PATH=\"${BIN_DIR}:\$PATH\""
+  fi
+fi
+
+if [[ "${current_shell}" == "bash" || "${current_shell}" == "zsh" || "${current_shell}" == "fish" ]]; then
   echo "To enable cliai suggestions in your current shell, run:"
   echo "  cliai shell install ${current_shell}"
 fi
@@ -89,6 +114,10 @@ fi
 if command -v zsh >/dev/null 2>&1 && [[ "${current_shell}" != "zsh" ]]; then
   echo "For native grey inline suggestions on Linux/macOS or WSL2, zsh is recommended:"
   echo "  cliai shell install zsh"
+fi
+
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  echo "macOS tip: press Ctrl+G on any natural-language prompt in zsh/bash/fish to expand it via local semantics."
 fi
 
 if command -v pwsh >/dev/null 2>&1; then

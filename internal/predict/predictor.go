@@ -3,7 +3,6 @@ package predict
 import (
 	"fmt"
 	"math"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -395,10 +394,14 @@ func generateIntentCandidates(intent Intent, shell string, ctx project.Context) 
 		switch {
 		case contains(ctx.ProjectTypes, "go"):
 			result = append(result, Candidate{Command: "go test ./...", Reason: "run Go tests", Source: "template", Score: 104, Risk: riskLevel("go test ./...")})
+		case contains(ctx.ProjectTypes, "rust"):
+			result = append(result, Candidate{Command: "cargo test", Reason: "run Rust tests", Source: "template", Score: 104, Risk: riskLevel("cargo test")})
 		case contains(ctx.ProjectTypes, "node") && ctx.PackageManager == "pnpm":
 			result = append(result, Candidate{Command: "pnpm test", Reason: "run pnpm tests", Source: "template", Score: 104, Risk: riskLevel("pnpm test")})
 		case contains(ctx.ProjectTypes, "node") && ctx.PackageManager == "yarn":
 			result = append(result, Candidate{Command: "yarn test", Reason: "run yarn tests", Source: "template", Score: 104, Risk: riskLevel("yarn test")})
+		case contains(ctx.ProjectTypes, "node") && ctx.PackageManager == "bun":
+			result = append(result, Candidate{Command: "bun test", Reason: "run bun tests", Source: "template", Score: 104, Risk: riskLevel("bun test")})
 		case contains(ctx.ProjectTypes, "node"):
 			result = append(result, Candidate{Command: "npm test", Reason: "run npm tests", Source: "template", Score: 104, Risk: riskLevel("npm test")})
 		case contains(ctx.ProjectTypes, "python"):
@@ -430,8 +433,12 @@ func generateProjectCandidates(intent Intent, shell string, ctx project.Context)
 		switch {
 		case contains(ctx.ProjectTypes, "go"):
 			result = append(result, Candidate{Command: "go test ./...", Reason: "go project detected in current directory", Source: "context", Score: 132, Risk: riskLevel("go test ./...")})
+		case contains(ctx.ProjectTypes, "rust"):
+			result = append(result, Candidate{Command: "cargo test", Reason: "rust project detected in current directory", Source: "context", Score: 132, Risk: riskLevel("cargo test")})
 		case contains(ctx.ProjectTypes, "node") && ctx.PackageManager == "pnpm":
 			result = append(result, Candidate{Command: "pnpm test", Reason: "pnpm project detected in current directory", Source: "context", Score: 132, Risk: riskLevel("pnpm test")})
+		case contains(ctx.ProjectTypes, "node") && ctx.PackageManager == "bun":
+			result = append(result, Candidate{Command: "bun test", Reason: "bun project detected in current directory", Source: "context", Score: 132, Risk: riskLevel("bun test")})
 		case contains(ctx.ProjectTypes, "node"):
 			result = append(result, Candidate{Command: "npm test", Reason: "node project detected in current directory", Source: "context", Score: 130, Risk: riskLevel("npm test")})
 		}
@@ -439,8 +446,13 @@ func generateProjectCandidates(intent Intent, shell string, ctx project.Context)
 
 	if intent.Kind == IntentStartProject && contains(ctx.ProjectTypes, "node") {
 		command := "npm run dev"
-		if ctx.PackageManager == "pnpm" {
+		switch ctx.PackageManager {
+		case "pnpm":
 			command = "pnpm dev"
+		case "yarn":
+			command = "yarn dev"
+		case "bun":
+			command = "bun run dev"
 		}
 		result = append(result, Candidate{Command: command, Reason: "frontend project detected in current directory", Source: "context", Score: 130, Risk: riskLevel(command)})
 	}
@@ -449,16 +461,29 @@ func generateProjectCandidates(intent Intent, shell string, ctx project.Context)
 		result = append(result, Candidate{Command: "go run .", Reason: "go project detected in current directory", Source: "context", Score: 129, Risk: riskLevel("go run .")})
 	}
 
+	if intent.Kind == IntentStartProject && contains(ctx.ProjectTypes, "rust") {
+		result = append(result, Candidate{Command: "cargo run", Reason: "rust project detected in current directory", Source: "context", Score: 129, Risk: riskLevel("cargo run")})
+	}
+
 	if containsAny(norm, "安装依赖", "install deps", "install dependencies") && contains(ctx.ProjectTypes, "node") {
 		command := "npm install"
-		if ctx.PackageManager == "pnpm" {
+		switch ctx.PackageManager {
+		case "pnpm":
 			command = "pnpm install"
+		case "yarn":
+			command = "yarn install"
+		case "bun":
+			command = "bun install"
 		}
 		result = append(result, Candidate{Command: command, Reason: "package manager detected in current directory", Source: "context", Score: 128, Risk: riskLevel(command)})
 	}
 
 	if containsAny(norm, "build", "编译") && contains(ctx.ProjectTypes, "go") {
 		result = append(result, Candidate{Command: "go build ./...", Reason: "go project detected in current directory", Source: "context", Score: 126, Risk: riskLevel("go build ./...")})
+	}
+
+	if containsAny(norm, "build", "编译") && contains(ctx.ProjectTypes, "rust") {
+		result = append(result, Candidate{Command: "cargo build", Reason: "rust project detected in current directory", Source: "context", Score: 126, Risk: riskLevel("cargo build")})
 	}
 
 	if containsAny(norm, "docker", "容器", "启动服务", "compose up") && contains(ctx.ProjectTypes, "docker") {
@@ -577,7 +602,9 @@ func projectReasonDetail(ctx project.Context, candidate Candidate) string {
 		return ""
 	case contains(ctx.ProjectTypes, "go") && strings.HasPrefix(candidate.Command, "go "):
 		return "current directory looks like a Go project"
-	case contains(ctx.ProjectTypes, "node") && (strings.HasPrefix(candidate.Command, "npm ") || strings.HasPrefix(candidate.Command, "pnpm ") || strings.HasPrefix(candidate.Command, "yarn ")):
+	case contains(ctx.ProjectTypes, "rust") && strings.HasPrefix(candidate.Command, "cargo "):
+		return "current directory looks like a Rust project"
+	case contains(ctx.ProjectTypes, "node") && (strings.HasPrefix(candidate.Command, "npm ") || strings.HasPrefix(candidate.Command, "pnpm ") || strings.HasPrefix(candidate.Command, "yarn ") || strings.HasPrefix(candidate.Command, "bun ")):
 		return "current directory looks like a Node project"
 	case contains(ctx.ProjectTypes, "docker") && strings.HasPrefix(candidate.Command, "docker "):
 		return "docker project files detected in current directory"
@@ -1096,6 +1123,16 @@ func parseVerb(fields []string) string {
 		return ""
 	}
 	switch fields[0] {
+	case "systemctl":
+		if len(fields) >= 3 && fields[1] == "--user" {
+			return fields[1] + " " + fields[2]
+		}
+		return fields[1]
+	case "brew":
+		if len(fields) >= 3 && fields[1] == "services" {
+			return fields[1] + " " + fields[2]
+		}
+		return fields[1]
 	case "docker":
 		if len(fields) >= 3 && fields[1] == "compose" {
 			return fields[1] + " " + fields[2]
@@ -1133,7 +1170,9 @@ func isCommandToken(token string) bool {
 
 func isKnownCommandFamily(token string) bool {
 	switch token {
-	case "git", "docker", "go", "npm", "pnpm", "yarn", "winget", "pip", "kubectl", "brew", "apt", "cargo", "dotnet", "python", "make":
+	case "git", "docker", "go", "npm", "pnpm", "yarn", "bun", "winget", "pip", "pip3", "kubectl",
+		"brew", "apt", "apt-get", "dnf", "pacman", "zypper", "apk",
+		"systemctl", "journalctl", "launchctl", "cargo", "dotnet", "python", "python3", "make":
 		return true
 	default:
 		return false
@@ -1173,15 +1212,15 @@ func intentMatchesCommand(intent Intent, command string) bool {
 	case IntentSearchFiles:
 		return containsAnyPhrase(norm, " select string ", " grep ", " rg ", " findstr ")
 	case IntentSearchPackages:
-		return containsAnyPhrase(norm, " winget search ", " brew search ", " apt search ", " choco search ", " scoop search ")
+		return containsAnyPhrase(norm, " winget search ", " brew search ", " apt search ", " dnf search ", " pacman ss ", " zypper search ", " apk search ", " choco search ", " scoop search ")
 	case IntentInstallPackage:
-		return containsAnyPhrase(norm, " winget install ", " brew install ", " apt install ", " pip install ", " npm install ", " pnpm install ", " choco install ", " scoop install ")
+		return containsAnyPhrase(norm, " winget install ", " brew install ", " apt install ", " dnf install ", " pacman s ", " zypper install ", " apk add ", " pip install ", " npm install ", " pnpm install ", " bun install ", " choco install ", " scoop install ")
 	case IntentUninstallPackage:
-		return containsAnyPhrase(norm, " winget uninstall ", " brew uninstall ", " apt remove ", " pip uninstall ", " npm uninstall ", " pnpm remove ", " choco uninstall ", " scoop uninstall ")
+		return containsAnyPhrase(norm, " winget uninstall ", " brew uninstall ", " apt remove ", " dnf remove ", " pacman rns ", " zypper remove ", " apk del ", " pip uninstall ", " npm uninstall ", " pnpm remove ", " choco uninstall ", " scoop uninstall ")
 	case IntentUpgradePackage:
-		return containsAnyPhrase(norm, " winget upgrade ", " brew upgrade ", " apt upgrade ", " pip install only upgrade ", " npm update ", " pnpm update ", " choco upgrade ", " scoop update ")
+		return containsAnyPhrase(norm, " winget upgrade ", " brew upgrade ", " apt upgrade ", " dnf upgrade ", " pacman syu ", " zypper update ", " apk upgrade ", " pip install only upgrade ", " npm update ", " pnpm update ", " choco upgrade ", " scoop update ")
 	case IntentRunTests:
-		return containsAnyPhrase(norm, " go test ", " npm test ", " pnpm test ", " yarn test ", " pytest ", " cargo test ")
+		return containsAnyPhrase(norm, " go test ", " npm test ", " pnpm test ", " yarn test ", " bun test ", " pytest ", " cargo test ")
 	case IntentChangeDirectory:
 		return containsAnyPhrase(norm, " set location ", " cd ")
 	case IntentReadFile:
@@ -1189,7 +1228,7 @@ func intentMatchesCommand(intent Intent, command string) bool {
 	case IntentOpenEditor:
 		return containsAnyPhrase(norm, " code . ", " code ")
 	case IntentStartProject:
-		return containsAnyPhrase(norm, " go run ", " npm run dev ", " pnpm dev ", " yarn dev ", " docker compose up ")
+		return containsAnyPhrase(norm, " go run ", " cargo run ", " npm run dev ", " pnpm dev ", " yarn dev ", " bun run dev ", " docker compose up ")
 	case IntentListFiles:
 		return containsAnyPhrase(norm, " get childitem ", " ls ", " dir ")
 	default:
@@ -1301,7 +1340,24 @@ func isShellCompatible(command string, shell string) bool {
 	shell = normalizeShell(shell)
 	if shell == "powershell" {
 		switch command {
-		case "lsof -i -P -n | grep LISTEN", "df -h", "free -h", "du -sh * | sort -hr | head -n 20":
+		case "lsof -i -P -n | grep LISTEN",
+			"ss -tulpn",
+			"df -h",
+			"free -h",
+			"vm_stat",
+			"top -l 1 | head -n 10",
+			"du -sh * | sort -hr | head -n 20",
+			"ps aux | head -n 20",
+			"systemctl list-units --type=service --state=running",
+			"journalctl -xe --no-pager -n 50",
+			"ip -brief addr",
+			"ifconfig | grep 'inet '",
+			"launchctl list",
+			"open .",
+			"xdg-open .",
+			"tail -f",
+			"tar -xzvf",
+			"chmod +x":
 			return false
 		}
 		return true
@@ -1345,8 +1401,12 @@ func projectCommandBonus(command string, activeTypes []string) float64 {
 	switch {
 	case contains(activeTypes, "go") && strings.HasPrefix(norm, "go "):
 		return 12
-	case contains(activeTypes, "node") && (strings.HasPrefix(norm, "npm ") || strings.HasPrefix(norm, "pnpm ") || strings.HasPrefix(norm, "yarn ")):
+	case contains(activeTypes, "rust") && strings.HasPrefix(norm, "cargo "):
 		return 12
+	case contains(activeTypes, "node") && (strings.HasPrefix(norm, "npm ") || strings.HasPrefix(norm, "pnpm ") || strings.HasPrefix(norm, "yarn ") || strings.HasPrefix(norm, "bun ")):
+		return 12
+	case contains(activeTypes, "make") && (norm == "make" || strings.HasPrefix(norm, "make ")):
+		return 10
 	case contains(activeTypes, "docker") && strings.HasPrefix(norm, "docker "):
 		return 10
 	case contains(activeTypes, "git") && strings.HasPrefix(norm, "git "):
@@ -1367,7 +1427,8 @@ func riskLevel(command string) string {
 		isDangerousExecutionPolicy(norm),
 		overwritesCriticalPath(rawLower),
 		leaksSensitiveEnvironment(rawLower),
-		isDangerousDiskCommand(norm, rawLower):
+		isDangerousDiskCommand(norm, rawLower),
+		isDangerousSystemControl(norm, rawLower):
 		return "danger"
 	case containsAnyPhrase(norm,
 		" sudo ",
@@ -1389,11 +1450,21 @@ func riskLevel(command string) string {
 		" npm run dev ",
 		" pnpm dev ",
 		" yarn dev ",
+		" bun run dev ",
 		" chmod r 777 ",
 		" git push force ",
 		" kubectl delete ",
 		" docker rm f ",
-	) || strings.HasPrefix(strings.TrimSpace(norm), "go run "):
+		" systemctl stop ",
+		" systemctl restart ",
+		" systemctl disable ",
+		" launchctl unload ",
+		" brew services stop ",
+		" brew services restart ",
+		" kill 9 ",
+		" killall ",
+		" pkill ",
+	) || strings.HasPrefix(strings.TrimSpace(norm), "go run ") || strings.HasPrefix(strings.TrimSpace(norm), "cargo run"):
 		return "caution"
 	case strings.Contains(rawLower, "start-process") && strings.Contains(rawLower, "-verb runas"):
 		return "caution"
@@ -1451,8 +1522,23 @@ func isDangerousGit(norm string) bool {
 	)
 }
 
+func isDangerousSystemControl(norm string, rawLower string) bool {
+	if containsAnyPhrase(norm,
+		" shutdown ",
+		" reboot ",
+		" poweroff ",
+		" halt ",
+		" init 0 ",
+		" systemctl poweroff ",
+		" systemctl reboot ",
+	) {
+		return true
+	}
+	return strings.Contains(rawLower, "kill -9 -1") || strings.Contains(rawLower, "kill -9 1 ") || strings.HasSuffix(rawLower, "kill -9 1")
+}
+
 func isDangerousDiskCommand(norm string, rawLower string) bool {
-	if containsAnyPhrase(norm, " format ", " format volume ", " clear disk ", " mkfs ", " diskpart ") {
+	if containsAnyPhrase(norm, " format ", " format volume ", " clear disk ", " mkfs ", " diskpart ", " diskutil erasedisk ", " diskutil erasevolume ") {
 		return true
 	}
 	if strings.Contains(rawLower, "mkfs.") || strings.Contains(rawLower, "dd if=") {
@@ -1530,12 +1616,5 @@ func containsAnyPhrase(in string, phrases ...string) bool {
 }
 
 func packageManagerCommands(arg string) (search string, install string, upgradeAll string, uninstall string, upgrade string) {
-	switch runtime.GOOS {
-	case "darwin":
-		return "brew search " + arg, "brew install " + arg, "brew upgrade", "brew uninstall " + arg, "brew upgrade " + arg
-	case "linux":
-		return "apt search " + arg, "sudo apt install " + arg, "sudo apt upgrade", "sudo apt remove " + arg, "sudo apt install --only-upgrade " + arg
-	default:
-		return "winget search " + arg, "winget install " + arg, "winget upgrade --all", "winget uninstall " + arg, "winget upgrade " + arg
-	}
+	return packageManagerCommandsFor(activePackageManager(), arg)
 }

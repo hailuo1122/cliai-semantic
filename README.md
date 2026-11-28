@@ -164,10 +164,20 @@ curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/inst
     env CLIAI_ENABLE_BASH=1 bash
   source ~/.bashrc
   ```
+- **一步完成安装 + 启用 `fish` 集成（含 `Ctrl+G` 语义替换与 `csg`/`csi`/`csc`）**：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
+    env CLIAI_ENABLE_FISH=1 bash
+  ```
+- **自动识别当前 `$SHELL` 并启用集成**（自动匹配 `zsh` / `bash` / `fish`）：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
+    env CLIAI_AUTO_ENABLE_SHELL=1 bash
+  ```
 - **指定版本、安装目录或本地语义参数**：
   ```bash
   curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
-    env CLIAI_VERSION=v0.3.0 CLIAI_INSTALL_BIN_DIR="$HOME/.local/bin" CLIAI_SEMANTIC_THRESHOLD=0.55 CLIAI_ENABLE_ZSH=1 bash
+    env CLIAI_VERSION=v0.3.1 CLIAI_INSTALL_BIN_DIR="$HOME/.local/bin" CLIAI_SEMANTIC_THRESHOLD=0.55 CLIAI_ENABLE_ZSH=1 bash
   ```
 
 ### Linux 通过 apt 安装（Debian / Ubuntu）
@@ -196,17 +206,26 @@ exec zsh
 安装完成后，也可手动启用对应 shell 集成：
 
 ```bash
-cliai shell install zsh                # zsh 原生灰字预测
-cliai shell install bash               # bash 快捷接受预测
+cliai shell install zsh                # zsh 原生灰字预测 + Ctrl+G 语义替换
+cliai shell install bash               # bash 快捷接受预测 + Ctrl+G 语义替换（macOS 自动适配 ~/.bash_profile）
+cliai shell install fish               # fish 集成（写入 ~/.config/fish/conf.d/cliai.fish）
 cliai shell install powershell         # pwsh 预测器集成
 cliai shell install powershell-helpers # 仅 pwsh helper（csg/csi/csc）
 ```
 
+Linux / macOS 深度适配亮点：
+
+- **多包管理器自动识别**：macOS 自动使用 `brew`（含 `brew list` / `brew services list` / `brew cleanup`）；Linux 自动检测 `apt`、`dnf`、`pacman`、`zypper`、`apk` 或 Linuxbrew，也可通过 `CLIAI_PACKAGE_MANAGER` 手动覆盖
+- **OS 原生运维命令与语义理解**：Linux 推荐 `systemctl`、`journalctl`、`ss -tulpn`、`free -h`、`ip -brief addr`、`xdg-open .`；macOS 推荐 `open .`、`vm_stat`、`top -l 1`、`launchctl list`、`brew services list`、`ifconfig`
+- **行内 `Ctrl+G` 语义替换**：在 `zsh` / `bash` / `fish` 命令行中直接输入自然语言（例如 `看看哪些后台服务在跑`、`撤回上次提交`、`在访达里打开当前目录`），按 `Ctrl+G` 即可离线替换为最优可执行命令；日常普通输入仍走毫秒级实时快路径
+- **Unix 历史精准解析**：支持 `zsh` metafied UTF-8/中文解码 + 扩展时间戳 + `\` 多行续行、`bash` `HISTTIMEFORMAT` 时间戳行、`fish` `when:` 时间戳与转义字符，并遵循 `HISTFILE`、`ZDOTDIR`、`XDG_CONFIG_HOME`、`XDG_DATA_HOME`
+- **剪贴板与生态支持**：macOS 使用 `pbcopy`；Linux 自动识别 Wayland（`wl-copy`）、X11（`xclip`/`xsel`）及 WSL2（`clip.exe`）；项目检测额外支持 Rust（`Cargo.toml`）、Make（`Makefile`）与 Bun（`bun.lock`）
+
 默认快捷键：
 
-- `Alt+RightArrow`：接受整条预测
-- `Alt+Shift+RightArrow`：按词接受预测
-- `Alt+f`：很多 Linux/WSL2 终端下更稳的“按词接受”兜底按键
+- `RightArrow`（zsh，含 tmux/iTerm2 应用模式 `^[OC`） / `Alt+RightArrow`：接受整条预测
+- `Alt+Shift+RightArrow` / `Alt+f`：按词接受预测
+- `Ctrl+G`（zsh / bash / fish）：用本地离线语义将当前输入替换为最优命令
 
 ### 一键安装环境变量总览
 
@@ -216,7 +235,9 @@ cliai shell install powershell-helpers # 仅 pwsh helper（csg/csi/csc）
 | `CLIAI_GITHUB_REPOSITORY` | `install.ps1`, `install-unix.sh` | 覆盖下载仓库，默认 `hailuo1122/cliai-semantic` |
 | `CLIAI_INSTALL_DIR` / `CLIAI_INSTALL_BIN_DIR` | `install.ps1` / `install-unix.sh` | 自定义二进制安装目录 |
 | `CLIAI_SHELL_INTEGRATION` | `install.ps1` | `Predictor`（默认）/ `HelpersOnly` / `None` |
-| `CLIAI_ENABLE_ZSH` / `CLIAI_ENABLE_BASH` | `install-unix.sh`, `install.sh` | 设为 `1` 自动启用 zsh / bash 集成 |
+| `CLIAI_ENABLE_ZSH` / `CLIAI_ENABLE_BASH` / `CLIAI_ENABLE_FISH` | `install-unix.sh`, `install.sh` | 设为 `1` 自动启用 zsh / bash / fish 集成 |
+| `CLIAI_AUTO_ENABLE_SHELL` | `install-unix.sh` | 设为 `1` 自动识别当前 `$SHELL` 并启用集成 |
+| `CLIAI_PACKAGE_MANAGER` | 运行时 | 可选覆盖自动识别的包管理器（`brew`/`apt`/`dnf`/`pacman`/`zypper`/`apk`/`winget`） |
 | `CLIAI_SKIP_HISTORY_IMPORT` | 全部 | 设为 `1` 跳过安装后的 `cliai history import` 预热 |
 | `CLIAI_SEMANTIC_ENABLED` / `CLIAI_SEMANTIC_REALTIME` | 全部 | 安装后写入 `semantic.enabled` / `semantic.realtime_enabled` |
 | `CLIAI_SEMANTIC_THRESHOLD` | 全部 | 安装后写入 `semantic.threshold`（范围 `0.20` ~ `0.95`） |

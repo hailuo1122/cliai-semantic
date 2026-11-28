@@ -123,6 +123,21 @@ curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/inst
 source ~/.bashrc
 ```
 
+Or enable `fish` integration (or auto-detect `$SHELL` with `CLIAI_AUTO_ENABLE_SHELL=1`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
+  env CLIAI_ENABLE_FISH=1 bash
+```
+
+### Linux & macOS Deep Integration
+
+- **Multi-distro package manager detection**: macOS uses `brew` (`brew install/search/upgrade/uninstall/list/services/cleanup`); Linux auto-detects `apt`, `dnf`, `pacman`, `zypper`, `apk`, or Linuxbrew (overridable via `CLIAI_PACKAGE_MANAGER`).
+- **OS-native commands & offline bilingual semantics**: Linux surfaces `systemctl`, `journalctl`, `ss -tulpn`, `free -h`, `ip -brief addr`, `xdg-open .`; macOS surfaces `open .`, `vm_stat`, `top -l 1`, `launchctl list`, `brew services list`, `ifconfig`.
+- **Inline `Ctrl+G` semantic replace**: in `zsh`, `bash`, and `fish`, type a natural-language prompt and press `Ctrl+G` to expand it offline via `--semantic --command-only`, while normal inline completions stay on the fast path.
+- **Native Unix history & environment support**: decodes `zsh` metafied UTF-8, extended timestamps, and multiline `\` entries; handles `bash` `HISTTIMEFORMAT` timestamps and `fish` `when:` / escaped entries; respects `SHELL`, `HISTFILE`, `ZDOTDIR`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME`.
+- **Clipboard & project context**: `pbcopy` on macOS, Wayland (`wl-copy`) / X11 (`xclip`, `xsel`) / WSL2 (`clip.exe`) on Linux; plus Rust (`Cargo.toml`), Make (`Makefile`), and Bun (`bun.lock`) project detection.
+
 ### Linux apt install
 
 Add the apt source:
@@ -148,9 +163,9 @@ exec zsh
 
 Default keybindings:
 
-- `Alt+RightArrow`: accept the whole prediction
-- `Alt+Shift+RightArrow`: accept one word
-- `Alt+f`: more reliable word-accept fallback in many Linux and WSL2 terminals
+- `RightArrow` (zsh, including tmux/iTerm2 application mode `^[OC`) / `Alt+RightArrow`: accept the whole prediction
+- `Alt+Shift+RightArrow` / `Alt+f`: accept one word
+- `Ctrl+G` (zsh / bash / fish): replace the current prompt line using local offline semantic prediction
 
 ### GitHub Release install
 
@@ -174,8 +189,8 @@ cliai config show
 cliai config set <key> <value>
 cliai feedback show
 cliai feedback accept --query <query> <command>
-cliai shell init <powershell|bash|zsh>
-cliai shell install <powershell|bash|zsh>
+cliai shell init <powershell|bash|zsh|fish>
+cliai shell install <powershell|bash|zsh|fish>
 cliai shell init powershell-helpers
 cliai shell install powershell-helpers
 cliai selftest

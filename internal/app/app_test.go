@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -155,8 +157,8 @@ func TestPrintHelpUsesLocalFirstPositioning(t *testing.T) {
 	if strings.Contains(output, "--no-cloud") {
 		t.Fatalf("did not expect removed --no-cloud flag in help output: %q", output)
 	}
-	if !strings.Contains(output, "shell init <shell>") || !strings.Contains(output, "powershell, bash, or zsh") {
-		t.Fatalf("expected shell help text for powershell, bash, and zsh, got %q", output)
+	if !strings.Contains(output, "shell init <shell>") || !strings.Contains(output, "powershell, bash, zsh, or fish") {
+		t.Fatalf("expected shell help text for powershell, bash, zsh, and fish, got %q", output)
 	}
 	if !strings.Contains(output, "shell install powershell-helpers") {
 		t.Fatalf("expected explicit powershell helper install help text, got %q", output)
@@ -312,4 +314,90 @@ func TestSelftestDoesNotEagerlyLoadSemanticModel(t *testing.T) {
 	if !strings.Contains(stdout.String(), `"lazy_loaded": false`) {
 		t.Fatalf("expected selftest to keep lazy_loaded=false, got %q", stdout.String())
 	}
+	if !strings.Contains(stdout.String(), `"package_manager":`) {
+		t.Fatalf("expected selftest to include package_manager, got %q", stdout.String())
+	}
+}
+
+func TestPredictSemanticFlagEnablesSemanticWithCommandOnly(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("APPDATA", tmp)
+	t.Setenv("LOCALAPPDATA", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"predict", "--debug", "--semantic", "--command-only", "--shell", "zsh", "--cwd", tmp, "--", "撤回上次提交"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("expected exit 0 on --semantic --command-only, got %d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "debug semantic enabled=true triggered=true") {
+		t.Fatalf("expected semantic enabled & triggered with --semantic, got stderr=%q", stderr.String())
+	}
+	if strings.TrimSpace(stdout.String()) != "git reset --soft HEAD~1" {
+		t.Fatalf("expected git reset --soft HEAD~1, got %q", stdout.String())
+	}
+}
+
+func TestRunHistoryImportRespectsShellFlag(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("APPDATA", tmp)
+	t.Setenv("LOCALAPPDATA", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+
+	histPath := filepath.Join(tmp, "fish_history")
+	if err := os.WriteFile(histPath, []byte("- cmd: brew services list\n  when: 1715000100\n"), 0o644); err != nil {
+		t.Fatalf("write fish history: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"history", "import", "--shell", "fish", "--file", histPath}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "imported 1 commands") {
+		t.Fatalf("expected 1 imported fish command, got %q", stdout.String())
+	}
+}
+
+func TestClipboardCommandRespectsWaylandX11AndWSL2(t *testing.T) {
+	t.Run("wayland_prefers_wl_copy", func(t *testing.T) {
+		t.Setenv("WAYLAND_DISPLAY", "wayland-0")
+		t.Setenv("DISPLAY", ":0")
+		t.Setenv("WSL_DISTRO_NAME", "")
+		t.Setenv("WSL_INTEROP", "")
+		name, _, err := clipboardCommand("linux", func(file string) (string, error) {
+			return "/usr/bin/" + file, nil
+		})
+		if err != nil || name != "wl-copy" {
+			t.Fatalf("expected wl-copy on Wayland, got name=%q err=%v", name, err)
+		}
+	})
+
+	t.Run("x11_prefers_xclip", func(t *testing.T) {
+		t.Setenv("WAYLAND_DISPLAY", "")
+		t.Setenv("DISPLAY", ":0")
+		t.Setenv("WSL_DISTRO_NAME", "")
+		t.Setenv("WSL_INTEROP", "")
+		name, _, err := clipboardCommand("linux", func(file string) (string, error) {
+			return "/usr/bin/" + file, nil
+		})
+		if err != nil || name != "xclip" {
+			t.Fatalf("expected xclip on X11, got name=%q err=%v", name, err)
+		}
+	})
+
+	t.Run("wsl2_falls_back_to_clip_exe", func(t *testing.T) {
+		t.Setenv("WAYLAND_DISPLAY", "")
+		t.Setenv("DISPLAY", "")
+		t.Setenv("WSL_DISTRO_NAME", "Ubuntu")
+		name, _, err := clipboardCommand("linux", func(file string) (string, error) {
+			if file == "clip.exe" {
+				return "/mnt/c/Windows/System32/clip.exe", nil
+			}
+			return "", errors.New("not found")
+		})
+		if err != nil || name != "clip.exe" {
+			t.Fatalf("expected clip.exe fallback on WSL2, got name=%q err=%v", name, err)
+		}
+	})
 }
