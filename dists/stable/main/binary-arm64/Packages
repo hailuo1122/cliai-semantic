@@ -1,0 +1,13 @@
+Package: cliai
+Version: 0.3.1
+Architecture: arm64
+Maintainer: Sanqiu <noreply@users.noreply.github.com>
+Section: utils
+Priority: optional
+Filename: pool/main/c/cliai/cliai_0.3.1_arm64.deb
+Size: 1007710
+MD5sum: 6ab7d8c255cee0d583bbf86b443a676a
+SHA256: 0f6144b012a9b736b71f6646165da7acd202a5aa36fee3f2a2bce093751360a9
+Description: Hybrid command prediction CLI with local history, project context and optional PowerShell inline prediction.
+ cliai provides command prediction with local history, project context,
+ feedback learning and optional PowerShell inline prediction support.

@@ -1,0 +1,18 @@
+Origin: Sanqiu
+Label: cliai
+Suite: stable
+Codename: stable
+Architectures: amd64 arm64
+Components: main
+Description: cliai apt repository
+Date: Sat, 28 Nov 2026 10:14:59 +0000
+MD5Sum:
+ 823174ae0013b3b56097e06c132e6f97              579 main/binary-amd64/Packages
+ 9ca1ae423d288e74be44367e2c288d15              376 main/binary-amd64/Packages.gz
+ a09278e6835ee015d6eb850f84ce8763              579 main/binary-arm64/Packages
+ ae0c88b70d8d009b9e1cbfcafad0a1a1              375 main/binary-arm64/Packages.gz
+SHA256:
+ ab278eb34ec9254c1480b1c66cc34d470d32ebaf6e66e2bf5c540eb4e67908fe              579 main/binary-amd64/Packages
+ f102a4b4f4bf604393ac204313495c98eede8ce631ecae400bf749b40683430c              376 main/binary-amd64/Packages.gz
+ 5d984c47450eb38c551f597f7a2a9efe38313304adfd0115d33cfa041433d59d              579 main/binary-arm64/Packages
+ 889db88d5e95c8970c08f6707d13c840eabccb47c8cf57607dbeed1e8b2561a1              375 main/binary-arm64/Packages.gz
