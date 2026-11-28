@@ -1,445 +1,174 @@
 # cliai
 
-`cliai` is a cross-platform, local-first command prediction and completion tool for Windows, Linux, and macOS.
+> **A strictly offline, zero-API-key, zero-cloud-BS terminal wingman that never reads your source code—yet somehow knows exactly what you mean when you type `"revert last commit"`, `"find what's hogging port 8080"`, or fat-finger `git staus` and `doker ps`.**
 
-It is not a command runner. It is a command suggester that tries to understand your shell context:
+[![Release](https://img.shields.io/github/v/release/hailuo1122/cliai-semantic?style=flat-square)](https://github.com/hailuo1122/cliai-semantic/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/hailuo1122/cliai-semantic/ci.yml?branch=main&style=flat-square)](https://github.com/hailuo1122/cliai-semantic/actions)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?style=flat-square)](#platform-support-matrix)
+[![Zero Cloud](https://img.shields.io/badge/Cloud%20LLM-0%20Tokens-brightgreen?style=flat-square)](#why-its-fast-private-and-weirdly-disciplined)
 
-- combines local history, built-in rules, natural-language templates, and project context
-- learns from accepted suggestions over time
-- labels risky commands instead of hiding them behind autocomplete
-- stays local and no longer depends on external AI services
+- Repository: [hailuo1122/cliai-semantic](https://github.com/hailuo1122/cliai-semantic)
+- Upstream credit: [xjwm5685-ui/cliai](https://github.com/xjwm5685-ui/cliai)
+- Community: [Linux.do](https://linux.do)
+- 中文版 README: [README.md](./README.md)
+- Changelog: [CHANGELOG.md](./CHANGELOG.md)
 
-Project links:
+---
 
-- GitHub repository: [hailuo1122/cliai-semantic](https://github.com/hailuo1122/cliai-semantic)
-- Upstream repository: [xjwm5685-ui/cliai](https://github.com/xjwm5685-ui/cliai)
-- Community link: [Linux.do](https://linux.do)
-- Chinese README: [README.md](./README.md)
-- Release guide: [RELEASE.md](./docs/RELEASE.md)
+## Why Does This Exist?
 
-## Highlights
+Every terminal user eventually faces the same three existential crises:
 
-- Local prediction with history, built-in command knowledge, templates, and project context
-- Natural-language input for common command intents
-- Project-aware ranking for `Go`, `Node`, `Python`, `Docker`, and `Git`
-- Feedback learning from accepted suggestions
-- Risk labels: `safe`, `caution`, `danger`
-- Table, JSON, command-only, interactive, and clipboard-friendly output modes
-- Shell integration for PowerShell, zsh, and bash, with native inline prediction in PowerShell and zsh
+1. *"I literally ran that magical `ss` / `lsof` / `Get-NetTCPConnection` one-liner yesterday. Where did it go?"*
+2. *"I just want to undo my last commit or check who's camping on port 8080. Do I really need to open a browser, burn LLM tokens, and read a 4-paragraph essay?"*
+3. *"I typed `doker ps` and `git staus`. Can my shell stop being passive-aggressive with `command not found` for five seconds?"*
 
-## Support Matrix
+`cliai` fixes terminal amnesia, typo-induced rage, and OS-switching brain fog.
 
-| Capability | Windows | Linux | macOS |
-| --- | --- | --- | --- |
-| Core CLI build and run | Supported | Supported | Supported |
-| Default `history import` paths | PowerShell | bash/zsh/fish/pwsh | zsh/bash/pwsh |
-| `predict` / `selftest` / `config` | Supported | Supported | Supported |
-| GitHub Release artifacts | zip | tar.gz / `.deb` | tar.gz |
-| Install scripts | `install.ps1` | `install.sh` / `install-unix.sh` | `install-unix.sh` |
-| Real-time prediction | Native in PowerShell | Native in `zsh`, quick-accept in `bash`, also works in `pwsh` | Native in `zsh`, quick-accept in `bash`, also works in `pwsh` |
+It is **not** an autonomous command runner that YOLO-executes `rm -rf` behind your back. It is a **local-first, fast, context-aware command suggester**:
 
-## Quick Start
+- **0 cloud LLMs, 0 API keys, 0 runtime network calls**: Works on airplanes, air-gapped networks, and corporate VPNs. Never reads your files and never ships your history anywhere.
+- **Fast path + smart path**: Realtime inline ghost text stays millisecond-fast on deterministic rules; explicit queries and `Ctrl+G` unleash the pure-Go offline bilingual semantic engine on demand.
+- **Actually cross-platform (not "Linux = Ubuntu")**: Windows speaks `winget`/PowerShell, macOS speaks `brew`/`open`/`vm_stat`/`launchctl`, and Linux auto-detects `apt`/`dnf`/`pacman`/`zypper`/`apk` plus `systemctl`/`journalctl`/`ss`.
+- **Hands you the command, never pulls the trigger**: Destructive commands (`dd if=`, `diskutil eraseDisk`, `mkfs.*`, `rm -rf`, `shutdown`, etc.) are strictly tagged `danger` by deterministic rules—never disguised as harmless autocomplete.
 
-Clone and build:
+---
 
-```powershell
-git clone https://github.com/hailuo1122/cliai-semantic.git
-cd cliai-semantic
-go build -o .\bin\cliai.exe .
-```
+## Show, Don't Tell
 
-Windows PowerShell:
-
-```powershell
-.\bin\cliai.exe history import
-.\bin\cliai.exe predict "install vscode"
-.\bin\cliai.exe shell install powershell
-```
-
-Linux / macOS:
+Type plain English, plain Chinese, or chaotic typos:
 
 ```bash
-go build -o ./bin/cliai .
-./bin/cliai history import
-./bin/cliai predict "run tests"
-./bin/cliai shell install zsh
+cliai predict "revert last commit"         # -> git revert HEAD
+cliai predict "把刚改的提交了"               # -> git add -A && git commit -m "update"
+cliai predict "check port 8080"            # Windows -> Get-NetTCPConnection | Linux -> ss -tulpn | macOS -> lsof -i :8080
+cliai predict "run tests"                  # Go -> go test ./... | Rust -> cargo test | Node -> pnpm/npm test
+cliai predict "install ripgrep"            # macOS -> brew | Arch -> pacman | Fedora -> dnf | Debian -> apt
+cliai predict "git staus"                  # -> git status (typo rescued)
+cliai predict "doker ps"                   # -> docker ps  (crisis averted)
 ```
 
-## Installation
+Even better—in **`zsh` / `bash` / `fish`**, type a natural-language prompt directly on your command line and hit **`Ctrl+G`**. It expands right in place (without auto-executing) using offline semantic matching:
 
-### Windows one-liner (PowerShell)
+```text
+$ check disk usage   <press Ctrl+G>
+$ df -h              # ready for your Enter key
+```
+
+---
+
+## One-Line Install
+
+### Windows (PowerShell)
 
 ```powershell
 iwr -useb https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.ps1 | iex
 ```
 
-This installer:
+Automatically detects `amd64`/`arm64`, verifies SHA256, installs to `%LOCALAPPDATA%\Programs\cliai`, updates your user `PATH`, imports local history to warm `semantic_cache.json`, and wires up `CliaiPredictor` + `csg`/`csi`/`csc`. Reopen your terminal and run `cliai selftest`.
 
-- detects `amd64` vs `arm64`
-- downloads the latest Windows release and `.sha256` from `hailuo1122/cliai-semantic`
-- verifies the checksum and adds `cliai` to the user `PATH`
-- imports local shell history to warm the local semantic vector cache (`semantic_cache.json`)
-- enables the PowerShell predictor integration
+> Want a lighter setup? Set `$env:CLIAI_SHELL_INTEGRATION = "HelpersOnly"` (just `csg`/`csi`/`csc`) or `"None"` (binary only) before running.
 
-Optional modes via environment variables:
-
-```powershell
-# Helpers only (csg/csi/csc) without the full predictor module:
-$env:CLIAI_SHELL_INTEGRATION = "HelpersOnly"
-iwr -useb https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.ps1 | iex
-
-# Binary only (skip shell integration and history import):
-$env:CLIAI_SHELL_INTEGRATION = "None"
-$env:CLIAI_SKIP_HISTORY_IMPORT = "1"
-iwr -useb https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.ps1 | iex
-
-# Optionally configure local semantic settings during install:
-$env:CLIAI_SEMANTIC_THRESHOLD = "0.55"
-$env:CLIAI_SEMANTIC_REALTIME = "false"
-iwr -useb https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.ps1 | iex
-```
-
-### Linux / macOS one-liner (Recommended)
-
-Downloads the latest GitHub Release for your OS/architecture, verifies SHA256, installs to `~/.local/bin/cliai`, and warms the semantic vector cache:
+### Linux / macOS
 
 ```bash
+# Auto-detect your current $SHELL (zsh / bash / fish) and set up integration + Ctrl+G:
+curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
+  env CLIAI_AUTO_ENABLE_SHELL=1 bash
+```
+
+Or pick your shell explicitly:
+
+```bash
+# Binary + semantic cache warmup only (~/.local/bin/cliai)
 curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | bash
+
+# zsh (inline ghost prediction + Ctrl+G semantic replace)
+curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | env CLIAI_ENABLE_ZSH=1 bash
+
+# bash (quick-accept + Ctrl+G semantic replace; honors macOS ~/.bash_profile)
+curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | env CLIAI_ENABLE_BASH=1 bash
+
+# fish (~/.config/fish/conf.d/cliai.fish + Ctrl+G semantic replace)
+curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | env CLIAI_ENABLE_FISH=1 bash
 ```
 
-Install and enable `zsh` inline prediction in one step:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
-  env CLIAI_ENABLE_ZSH=1 bash
-exec zsh
-```
-
-Install and enable `bash` quick-accept in one step:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
-  env CLIAI_ENABLE_BASH=1 bash
-source ~/.bashrc
-```
-
-Or enable `fish` integration (or auto-detect `$SHELL` with `CLIAI_AUTO_ENABLE_SHELL=1`):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install-unix.sh | \
-  env CLIAI_ENABLE_FISH=1 bash
-```
-
-### Linux & macOS Deep Integration
-
-- **Multi-distro package manager detection**: macOS uses `brew` (`brew install/search/upgrade/uninstall/list/services/cleanup`); Linux auto-detects `apt`, `dnf`, `pacman`, `zypper`, `apk`, or Linuxbrew (overridable via `CLIAI_PACKAGE_MANAGER`).
-- **OS-native commands & offline bilingual semantics**: Linux surfaces `systemctl`, `journalctl`, `ss -tulpn`, `free -h`, `ip -brief addr`, `xdg-open .`; macOS surfaces `open .`, `vm_stat`, `top -l 1`, `launchctl list`, `brew services list`, `ifconfig`.
-- **Inline `Ctrl+G` semantic replace**: in `zsh`, `bash`, and `fish`, type a natural-language prompt and press `Ctrl+G` to expand it offline via `--semantic --command-only`, while normal inline completions stay on the fast path.
-- **Native Unix history & environment support**: decodes `zsh` metafied UTF-8, extended timestamps, and multiline `\` entries; handles `bash` `HISTTIMEFORMAT` timestamps and `fish` `when:` / escaped entries; respects `SHELL`, `HISTFILE`, `ZDOTDIR`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME`.
-- **Clipboard & project context**: `pbcopy` on macOS, Wayland (`wl-copy`) / X11 (`xclip`, `xsel`) / WSL2 (`clip.exe`) on Linux; plus Rust (`Cargo.toml`), Make (`Makefile`), and Bun (`bun.lock`) project detection.
-
-### Linux apt install
-
-Add the apt source:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.sh | bash
-```
-
-Install the package:
-
-```bash
-sudo apt update
-sudo apt install cliai
-```
-
-To set up the apt source, install `cliai`, install `zsh`, import history, and enable zsh integration in one flow:
+### Debian / Ubuntu (APT Repo)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hailuo1122/cliai-semantic/main/install.sh | \
-  env CLIAI_INSTALL_PACKAGE=1 CLIAI_INSTALL_ZSH=1 CLIAI_ENABLE_ZSH=1 bash
-exec zsh
+  env CLIAI_INSTALL_PACKAGE=1 CLIAI_AUTO_ENABLE_SHELL=1 bash
 ```
 
-Default keybindings:
-
-- `RightArrow` (zsh, including tmux/iTerm2 application mode `^[OC`) / `Alt+RightArrow`: accept the whole prediction
-- `Alt+Shift+RightArrow` / `Alt+f`: accept one word
-- `Ctrl+G` (zsh / bash / fish): replace the current prompt line using local offline semantic prediction
-
-### GitHub Release install
-
-- Windows: download `cliai_Windows_x86_64.zip` or `cliai_Windows_ARM64.zip`, then run `.\cliai.exe shell install powershell`
-- Windows helpers only: run `.\cliai.exe shell install powershell-helpers`
-- Linux/macOS: download the matching `cliai_Linux_*.tar.gz` or `cliai_macOS_*.tar.gz`, extract it, then run `./scripts/install-unix.sh`
-
-### Distribution Status
-
-- Available now: GitHub Release assets, the Windows bootstrap installer, and the Linux apt package `cliai`
-- Not publicly distributed yet: winget `Sanqiu.Cliai` and Chocolatey `sanqiu-cliai`
-- Homebrew still requires a separately maintained tap before `brew install` is available
-
-## Main Commands
-
-```text
-cliai predict <query>
-cliai predictor serve
-cliai history import
-cliai config show
-cliai config set <key> <value>
-cliai feedback show
-cliai feedback accept --query <query> <command>
-cliai shell init <powershell|bash|zsh|fish>
-cliai shell install <powershell|bash|zsh|fish>
-cliai shell init powershell-helpers
-cliai shell install powershell-helpers
-cliai selftest
-cliai version
-```
-
-## `predict`
-
-Usage:
-
-```powershell
-cliai predict [flags] <query>
-```
-
-Flags:
-
-- `--limit <N>`
-- `--shell <name>`
-- `--json`
-- `--cwd <path>`
-- `--debug`
-- `--copy`
-- `--command-only`
-- `--interactive`
-
-Examples:
-
-```powershell
-cliai predict "git st"
-cliai predict --limit 3 "install vscode"
-cliai predict --json "search docker"
-cliai predict --cwd D:\code\myapp "start"
-cliai predict --debug "enter src"
-cliai predict --command-only "run tests"
-cliai predict --interactive --copy "enter src"
-```
-
-Default columns:
-
-- `COMMAND`
-- `SOURCE`
-- `RISK`
-- `WHY`
-
-Typical `source` values:
-
-- `template`
-- `builtin`
-- `context`
-- `powershell-history`
-
-## `feedback`
-
-```powershell
-cliai feedback show
-cliai feedback show --json
-cliai feedback accept --query "install vscode" winget install vscode
-```
-
-Use it to inspect accepted suggestions and manually reinforce preferred commands.
-
-## `history`
-
-```powershell
-cliai history import [--file path]
-```
-
-Default history sources:
-
-- Windows PowerShell: `%USERPROFILE%\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt`
-- Linux/macOS PowerShell: `~/.local/share/powershell/PSReadLine/ConsoleHost_history.txt`
-- bash: `~/.bash_history`
-- zsh: `~/.zsh_history`
-- fish: `~/.local/share/fish/fish_history`
-
-## `config`
-
-Show config:
-
-```powershell
-cliai config show
-```
-
-Set config values:
-
-```powershell
-cliai config set shell powershell
-cliai config set history_path D:\custom\ConsoleHost_history.txt
-cliai config set local.max_history 5000
-```
-
-Supported keys:
-
-- `shell`
-- `history_path`
-- `local.max_history`
-
-Example config:
-
-```json
-{
-  "shell": "powershell",
-  "history_path": "C:\\Users\\YOUR_NAME\\AppData\\Roaming\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt",
-  "local": {
-    "max_history": 4000
-  }
-}
-```
-
-Supported environment variables:
-
-- `CLIAI_SHELL`
-- `CLIAI_HISTORY_PATH`
-
-## `shell`
-
-Usage:
-
-```powershell
-cliai shell init powershell
-cliai shell install powershell
-cliai shell init powershell-helpers
-cliai shell install powershell-helpers
-cliai shell init zsh
-cliai shell install zsh
-cliai shell init bash
-cliai shell install bash
-```
-
-If you only want the PowerShell helper aliases `csg` / `csi` / `csc` without the full predictor integration, you can install them separately:
-
-```powershell
-cliai shell install powershell-helpers
-```
-
-PowerShell helper aliases:
-
-- `csg`: standard suggestions
-- `csi`: interactive selection with clipboard copy
-- `csc`: print only the top command
-
-## Real-Time Shell Predictions
-
-### PowerShell
-
-`cliai shell install powershell` installs `CliaiPredictor` and enables real-time grey inline predictions.
-
-Requirements:
-
-- PowerShell `7.2+`
-- PSReadLine `2.2.2+`
-- `.NET SDK 8` only if the installer needs to build the predictor locally
-
-Verify registration:
-
-```powershell
-Import-Module CliaiPredictor
-(Get-PSSubsystem -Kind CommandPredictor).Implementations |
-  Select-Object Id, Name, Description
-```
-
-### zsh
-
-`zsh` gets native inline ghost text:
+### Build from Source (Pure Go, `CGO_ENABLED=0`)
 
 ```bash
-cliai shell install zsh
+git clone https://github.com/hailuo1122/cliai-semantic.git
+cd cliai-semantic
+CGO_ENABLED=0 go build -o cliai .
+./cliai history import && ./cliai selftest
 ```
 
-### bash
+---
 
-`bash` gets quick-accept bindings:
+## Platform Support Matrix
+
+| Capability | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Static binaries (`CGO_ENABLED=0`) | `amd64` / `arm64` | `amd64` / `arm64` / `.deb` | `amd64` / `arm64` (Apple Silicon) |
+| Package manager detection | `winget` | `apt` / `dnf` / `pacman` / `zypper` / `apk` / `brew` | `brew` |
+| Native OS builtins & semantics | PowerShell cmdlets (`Get-NetTCPConnection`, `Get-PSDrive`, `explorer .`) | `systemctl`, `journalctl`, `ss`, `free -h`, `ip`, `xdg-open .` | `open .`, `vm_stat`, `top -l 1`, `launchctl`, `brew services`, `ifconfig` |
+| Shell integration | PowerShell 7 inline predictor + 5.1 helpers | `zsh` ghost text / `bash` / `fish` + `Ctrl+G` | `zsh` ghost text / `bash` / `fish` + `Ctrl+G` |
+| Native history parsing | PSReadLine | `zsh` (0x83 metafied UTF-8, timestamps, multiline), `bash`, `fish` | `zsh`, `bash`, `fish` (`$SHELL`, `ZDOTDIR`, `HISTFILE`, XDG) |
+| Clipboard | `clip` | Wayland `wl-copy`, X11 `xclip`/`xsel`, WSL2 `clip.exe` | `pbcopy` |
+
+---
+
+## Daily Workflows & Shortcuts
+
+- **`csg "<query>"`**: Show top 5 ranked suggestions with source, risk level, and explanation.
+- **`csi "<query>"`**: Interactive picker that copies your choice to the clipboard and learns your preference.
+- **`csc "<query>"`**: Output the single best command (with offline semantics enabled).
+- **`Ctrl+G`** (`zsh` / `bash` / `fish`): Replace the current command-line buffer in place via `cliai predict --semantic --command-only`.
+- **Inline accept keys**: PowerShell (`Alt+Right` / `Alt+Shift+Right`), `zsh` (`RightArrow` incl. tmux/iTerm2 app-mode or `Alt+Right`, `Alt+f` by word), `bash` (`Alt+Right`, `Alt+f`).
+
+### Project-Aware Context Detection
+
+Detects project roots upward without ever reading file contents:
+- **Go** (`go.mod`), **Rust** (`Cargo.toml`), **Node / Bun** (`package.json`, `pnpm-lock.yaml`, `bun.lock`), **Python** (`pyproject.toml`, `requirements.txt`), **Make** (`Makefile`), **Docker**, and lightweight **Git** status metadata.
+
+---
+
+## Configuration & Environment Variables
+
+| Config Key | Environment Variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `semantic.enabled` | `CLIAI_SEMANTIC_ENABLED` | `true` | Enable/disable local offline semantic layer |
+| `semantic.realtime_enabled` | `CLIAI_SEMANTIC_REALTIME` | `false` | Keep realtime keystroke completion on the millisecond fast path |
+| `semantic.threshold` | `CLIAI_SEMANTIC_THRESHOLD` | `0.55` | Minimum cosine similarity (below threshold = no wild guessing) |
+| `semantic.model_path` | `CLIAI_SEMANTIC_MODEL_PATH` | empty | Optional local static embeddings JSON or zero-CGO ONNX model |
+| `semantic.model_sha256` | `CLIAI_SEMANTIC_MODEL_SHA256` | empty | Optional SHA256 integrity check for local model |
+| — | `CLIAI_PACKAGE_MANAGER` | auto | Override package manager (`brew`/`apt`/`dnf`/`pacman`/`zypper`/`apk`/`winget`) |
+
+Run `cliai selftest` (or `cliai selftest --json`) anytime to inspect your detected OS, shell, package manager, clipboard tool, and cache health.
+
+---
+
+## Why It's Fast, Private, and Weirdly Disciplined
+
+1. **No hallucinations**: Semantics only recalls and reranks real candidates from your local history, built-in OS knowledge, templates, and project context.
+2. **Deterministic safety**: `safe` / `caution` / `danger` risk labels are 100% rule-based—no semantic score can ever whitewash a destructive command.
+3. **Secret hygiene**: History import automatically strips URLs, terminal output noise, and commands containing `Authorization`, `Bearer`, `password`, `api_key`, or `token`.
+
+---
+
+## Development & Tests
 
 ```bash
-cliai shell install bash
-```
-
-Common bindings:
-
-- `Alt+RightArrow`: accept the whole prediction
-- `Alt+Shift+RightArrow`: accept one word
-- `Alt+f`: fallback one-word accept shortcut
-
-## How It Works
-
-The prediction pipeline is fully local:
-
-1. read the current working directory, shell, history cache, and feedback records
-2. detect project markers such as `go.mod`, `package.json`, `pyproject.toml`, `Dockerfile`, and `.git`
-3. recall candidates from built-in rules, templates, project context, and shell history
-4. rank them using prefix matches, keywords, frequency, recency, and feedback bonuses
-5. print results or enter interactive mode and write feedback after acceptance
-
-## Project Layout
-
-```text
-cliai/
-├─ .github/
-├─ docs/
-├─ internal/
-│  ├─ app/
-│  ├─ config/
-│  ├─ feedback/
-│  ├─ history/
-│  ├─ predict/
-│  └─ project/
-├─ packaging/
-├─ predictor/
-├─ scripts/
-├─ README.md
-├─ README_EN.md
-├─ go.mod
-└─ main.go
-```
-
-## Development
-
-Run locally:
-
-```powershell
-go run . version
-go run . selftest --json
-go run . predict "install vscode"
-go run . predict --debug "run tests"
-```
-
-Build:
-
-```powershell
-go build -o cliai.exe .
-```
-
-Run tests:
-
-```powershell
-go test ./...
-```
-
-Prediction benchmark:
-
-```powershell
+gofmt -w .
+go vet ./...
+go test -count=1 ./...
 go test ./internal/predict -run ^$ -bench BenchmarkPredict
 ```
 
-## Release
-
-- CI workflow: `.github/workflows/ci.yml`
-- Release workflow: `.github/workflows/release.yml`
-
-When you push a `v*` tag, the release workflow builds Windows zip packages, Linux/macOS tarballs, Linux `.deb` packages, apt metadata, and SHA256 files.
-
-See [RELEASE.md](file:///d:/sanqiu/cliai/docs/RELEASE.md) for details.
+If `cliai` saved you from Googling the same `tar` or `lsof` flag for the 47th time, drop a Star or open an issue with your favorite weird natural-language prompts!
