@@ -7,7 +7,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?style=flat-square)](#platform-support)
 [![Zero Cloud](https://img.shields.io/badge/Cloud%20LLM-0%20Tokens-brightgreen?style=flat-square)](#why-its-so-restrained)
 
-<!-- Put a 10–15s terminal demo GIF here: docs/demo.gif -->
+<p align="center">
+  <img src="docs/demo.gif" alt="cliai demo: typo recovery, Ctrl+G converts a sentence into a command, direction-safe archive handling" width="100%">
+</p>
 
 - Repository: [hailuo1122/cliai-semantic](https://github.com/hailuo1122/cliai-semantic)
 - Upstream credit: [xjwm5685-ui/cliai](https://github.com/xjwm5685-ui/cliai)

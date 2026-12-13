@@ -7,7 +7,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?style=flat-square)](#平台支持)
 [![Zero Cloud](https://img.shields.io/badge/Cloud%20LLM-0%20Tokens-brightgreen?style=flat-square)](#它为什么这么克制)
 
-<!-- 建议在标题下方放一段 10–15 秒的终端演示 GIF：docs/demo.gif -->
+<p align="center">
+  <img src="docs/demo.gif" alt="cliai demo：手滑纠错、Ctrl+G 说人话变命令、压缩方向不会反" width="100%">
+</p>
 
 **它是什么**：本地离线的终端命令建议器。敲不出的命令、记不住的参数、手滑打错的子命令，它给你查出来。
 
