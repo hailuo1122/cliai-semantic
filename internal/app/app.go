@@ -16,12 +16,12 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/config"
-	"github.com/sanqiu/cliai/internal/feedback"
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/predict"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/config"
+	"github.com/hailuo1122/cliai-semantic/internal/feedback"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/predict"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 func Run(args []string, stdout io.Writer, stderr io.Writer) int {
@@ -136,10 +136,30 @@ func runPredict(args []string, stdout io.Writer, stderr io.Writer) int {
 			historyPath = defaultPath
 		}
 	}
+	stampPath, stampErr := config.HistoryStampPath()
+	if stampErr != nil {
+		stampPath = ""
+	}
+	// The realtime path is invoked by the zsh/bash/fish line editor on every
+	// keystroke; it must not re-parse a multi-megabyte history file per keypress.
+	// If the history file has not changed since the cache was built, one stat()
+	// replaces the entire parse.
+	if historyPath != "" && isRealtimePath && len(cached) > 0 && stampPath != "" {
+		if current, ok := history.HistoryFileStamp(historyPath); ok {
+			if saved, ok := history.LoadStamp(stampPath); ok && saved == current {
+				historyPath = ""
+			}
+		}
+	}
 	if historyPath != "" {
 		live, err = history.Import(historyPath, requestedShell, cfg.Local.MaxHistory)
 		if err != nil && !os.IsNotExist(err) {
 			fmt.Fprintf(stderr, "read %s history: %v\n", requestedShell, err)
+		}
+		if err == nil && stampPath != "" {
+			if current, ok := history.HistoryFileStamp(historyPath); ok {
+				_ = history.SaveStamp(stampPath, current)
+			}
 		}
 	}
 
@@ -307,6 +327,13 @@ func runHistory(args []string, stdout io.Writer, stderr io.Writer) int {
 		if err := history.SaveCache(cachePath, entries); err != nil {
 			fmt.Fprintf(stderr, "save history cache: %v\n", err)
 			return 1
+		}
+		// Record which revision of the history file this cache was built from so
+		// the realtime path can skip re-parsing it on every keystroke.
+		if stampPath, err := config.HistoryStampPath(); err == nil {
+			if current, ok := history.HistoryFileStamp(source); ok {
+				_ = history.SaveStamp(stampPath, current)
+			}
 		}
 		if cfg.Semantic.Enabled {
 			if semCachePath, err := config.SemanticCachePath(); err == nil {

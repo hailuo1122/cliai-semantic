@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/sanqiu/cliai/internal/app"
+	"github.com/hailuo1122/cliai-semantic/internal/app"
 )
 
 func main() {

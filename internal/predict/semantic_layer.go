@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/config"
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/config"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 // ScoreBreakdown exposes transparent score components for --debug inspection.
@@ -309,7 +309,9 @@ func (p *Predictor) applySemanticLayer(
 		})
 	}
 
-	_ = mgr.PersistCache()
+	if err := mgr.PersistCache(); err != nil && req.Debug {
+		debugReport.Semantic.FallbackNote = strings.TrimSpace(debugReport.Semantic.FallbackNote + "; persist cache failed: " + err.Error())
+	}
 }
 
 // scaleSemanticScore maps cosine similarity in [threshold, 1.0] to [32, 108],

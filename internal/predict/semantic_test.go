@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 func TestSemanticGoldenRegressionBeforeAfter(t *testing.T) {
@@ -44,7 +44,11 @@ func TestSemanticGoldenRegressionBeforeAfter(t *testing.T) {
 		{name: "port_check_ps", query: "查一下占用8080端口的进程", shell: "powershell", expectAnySub: []string{"Get-NetTCPConnection"}},
 		{name: "port_check_bash", query: "查一下占用8080端口的进程", shell: "bash", expectAnySub: []string{"lsof", "ss -tulpn"}},
 		{name: "run_unit_test_zh", query: "跑一下单测", shell: "powershell", expectAnySub: []string{"go test"}},
-		{name: "disk_space_ps", query: "看看内存和磁盘还剩多少", shell: "powershell", expectAnySub: []string{"Get-PSDrive"}},
+		// "内存和磁盘" is genuinely dual-intent, so either answer is acceptable;
+		// the two single-intent cases below pin down the actual mapping.
+		{name: "disk_space_ps", query: "看看内存和磁盘还剩多少", shell: "powershell", expectAnySub: []string{"Get-PSDrive", "FreePhysicalMemory"}},
+		{name: "disk_only_ps", query: "看看磁盘还剩多少", shell: "powershell", expectAnySub: []string{"Get-PSDrive"}},
+		{name: "memory_only_ps", query: "看看内存还剩多少", shell: "powershell", expectAnySub: []string{"FreePhysicalMemory"}},
 		{name: "disk_space_zsh", query: "check disk usage", shell: "zsh", expectAnySub: []string{"df -h"}},
 		{name: "pull_latest_zh", query: "把远程最新代码拉下来", shell: "powershell", expectAnySub: []string{"git pull"}},
 		{name: "clean_untracked_zh", query: "清理未跟踪的临时文件", shell: "powershell", expectAnySub: []string{"git clean -fdn"}},

@@ -3,7 +3,7 @@ package predict
 import (
 	"strings"
 
-	"github.com/sanqiu/cliai/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
 )
 
 type IntentKind string

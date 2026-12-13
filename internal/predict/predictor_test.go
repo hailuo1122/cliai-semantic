@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
 )
 
 func TestPredictPrioritizesHistoryPrefix(t *testing.T) {

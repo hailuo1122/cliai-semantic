@@ -1,0 +1,58 @@
+name: 它没听懂我说话
+description: 报告一句它没理解（或理解反了）的说法
+title: "[miss] "
+labels: ["command-miss"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        最有价值的反馈就是“我就是这么说的，它没懂”。请尽量照抄原话，不要润色。
+  - type: textarea
+    id: query
+    attributes:
+      label: 你敲的原话
+      placeholder: 例如：这破服务又抽风了，看看日志
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: 你期望的命令
+      placeholder: 例如：journalctl -xe --no-pager -n 50
+    validations:
+      required: true
+  - type: input
+    id: actual
+    attributes:
+      label: 它实际给的（如果给了）
+      placeholder: 例如：(none) 或 ls -la
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - WSL
+    validations:
+      required: true
+  - type: dropdown
+    id: shell
+    attributes:
+      label: Shell
+      options:
+        - PowerShell 7
+        - Windows PowerShell 5.1
+        - zsh
+        - bash
+        - fish
+        - 其它
+    validations:
+      required: true
+  - type: textarea
+    id: debug
+    attributes:
+      label: 可选：`cliai predict --debug "你的原话"` 的输出
+      description: 里面只有打分信息，不包含你的源码或历史内容。
+      render: text

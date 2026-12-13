@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/config"
-	"github.com/sanqiu/cliai/internal/feedback"
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/predict"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/config"
+	"github.com/hailuo1122/cliai-semantic/internal/feedback"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/predict"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 const (

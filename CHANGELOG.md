@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+- Realtime line-editor path no longer re-parses the whole shell history file on every keystroke. A `history_cache.stamp.json` records the history file's size + mtime, so a single `stat()` replaces the parse once the cache is current (measured: 122–133 ms → 23 ms with 20,000 history entries)
+- Direction gate (`internal/predict/gating.go`) rejects suggestions whose meaning is inverted relative to the request even though the command itself is harmless: "压缩这个文件夹" no longer resolves to `tar -x`/`unzip`, "把这堆容器全停了" no longer resolves to `docker ps`. Covered by `TestDirectionConflict` and `TestReadmeExamplesKeepWorking`
+- `docker compose up -d` was offered for any query mentioning containers inside a docker project, including "把这堆容器全停了". Start commands now require an actual start intent
+- `Get-PSDrive` no longer claims the `内存` keyword, which made "看看内存还剩多少" answer with a disk command
+- `go install github.com/hailuo1122/cliai-semantic@latest` works: the module path now matches the repository path (was `github.com/sanqiu/cliai`)
+- `go` directive lowered from `1.25.0` to `1.21` so the project builds on older toolchains
+
+### Changed
+- `normalize()` reuses a package-level `strings.Replacer` instead of allocating one per call (called from every candidate loop iteration)
+- README (zh + en) rewritten: reproducible examples only, comparison table, measured numbers, and an explicit statement of what the built-in semantic layer is and is not
+- Semantic cache persist failures are surfaced in `predict --debug` instead of being silently discarded
+- `predictor/CliaiPredictor/Class1.cs` renamed to `CliaiCommandPredictor.cs` (the type inside was already `CliaiCommandPredictor`)
+
+### Added
+- Catalog entries for compress (`tar -czvf`), extract (`unzip`), `docker stop` / `docker rm` / `docker rmi`, Windows service listing, and `du` keywords for "最占地方"
+- Separate semantic concepts for compression vs extraction (dictionary grew from 54 to 56 axes)
+- `internal/predict/readme_examples_test.go` pins every README example in CI
+- `CONTRIBUTING.md` and `docs/LAUNCH.md` (repository settings, GIF storyboard, launch channels)
+
 ## [0.3.1] - 2026-11-28
 
 ### Added

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sanqiu/cliai/internal/config"
+	"github.com/hailuo1122/cliai-semantic/internal/config"
 )
 
 const (

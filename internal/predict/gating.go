@@ -3,7 +3,7 @@ package predict
 import (
 	"strings"
 
-	"github.com/sanqiu/cliai/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
 )
 
 type CommandFamily string
@@ -26,6 +26,14 @@ func candidateEligibility(query string, command string, source string, ctx proje
 		default:
 			return GateDecision{Allowed: false, Reason: "rejected by gate: looks like shell output text"}
 		}
+	}
+
+	// Direction gate: a command that is individually safe can still be the exact
+	// opposite of what the user asked for (extract vs compress, list vs stop).
+	// Those are the most damaging suggestions because they carry risk=safe and get
+	// accepted with a single keypress, so they must never survive into the list.
+	if conflict, reason := directionConflict(query, command); conflict {
+		return GateDecision{Allowed: false, Reason: reason}
 	}
 
 	family := queryCommandFamily(query)
@@ -231,4 +239,76 @@ func commandStartsWithKnownFamily(command string) bool {
 		return false
 	}
 	return isKnownCommandFamily(fields[0])
+}
+
+// directionConflict rejects candidates whose meaning is inverted relative to the
+// user's request even though the command itself is harmless.
+func directionConflict(query string, command string) (bool, string) {
+	query = normalize(query)
+	command = normalize(command)
+	if query == "" || command == "" {
+		return false, ""
+	}
+
+	if want := archiveDirection(query); want != 0 {
+		if got := commandArchiveDirection(command); got != 0 && got != want {
+			return true, "rejected by gate: archive direction mismatch (compress vs extract)"
+		}
+	}
+
+	if dockerDirectionConflict(query, command) {
+		return true, "rejected by gate: docker action direction mismatch (list vs stop/remove)"
+	}
+
+	return false, ""
+}
+
+// archiveDirection returns +1 for "create an archive", -1 for "extract an
+// archive", and 0 when the query says nothing about archives.
+func archiveDirection(query string) int {
+	// Decompress must be checked first: "解压缩" contains "压缩".
+	if containsAny(query, "解压", "解压缩", "untar", "unzip", "extract", "展开压缩包") {
+		return -1
+	}
+	if containsAny(query, "压缩", "打包", "归档", "compress", "pack", "tar gz", "tar.gz") {
+		return 1
+	}
+	return 0
+}
+
+func commandArchiveDirection(command string) int {
+	switch {
+	case strings.HasPrefix(command, "tar "):
+		flags := command[len("tar "):]
+		flags = strings.Fields(flags)[0]
+		if strings.Contains(flags, "c") {
+			return 1
+		}
+		if strings.Contains(flags, "x") {
+			return -1
+		}
+	case strings.HasPrefix(command, "unzip"):
+		return -1
+	case strings.HasPrefix(command, "zip "):
+		return 1
+	}
+	return 0
+}
+
+func dockerDirectionConflict(query string, command string) bool {
+	wantsStop := containsAny(query, "停", "关掉", "停止", "stop", "kill")
+	wantsList := containsAny(query, "有哪些", "列表", "正在跑", "在跑", "list")
+
+	isStopOrRemove := strings.HasPrefix(command, "docker stop") ||
+		strings.HasPrefix(command, "docker rm") ||
+		strings.HasPrefix(command, "docker rmi")
+	isListing := command == "docker ps" || command == "docker images"
+
+	if wantsStop && isListing {
+		return true
+	}
+	if wantsList && !wantsStop && isStopOrRemove {
+		return true
+	}
+	return false
 }

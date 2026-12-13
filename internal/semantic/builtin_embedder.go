@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	conceptDim = 54
+	conceptDim = 56
 	ngramDim   = 96
 	builtinDim = conceptDim + ngramDim
 )
@@ -167,8 +167,8 @@ var builtinConcepts = []conceptSpec{
 	}},
 	// 34: SSH / remote server
 	{id: 34, weight: 2.0, phrases: []string{"ssh", "scp", "rsync", "远程登录", "连接服务器", "传文件"}},
-	// 35: Archive / zip / tar
-	{id: 35, weight: 2.1, phrases: []string{"tar", "zip", "unzip", "gzip", "解压", "压缩", "归档", "compress", "extract"}},
+	// 35: Archive / zip / tar (generic archive noun, direction-neutral)
+	{id: 35, weight: 2.1, phrases: []string{"tar", "zip", "gzip", "archive", "压缩包", "归档文件"}},
 	// 36: HTTP / curl / network request
 	{id: 36, weight: 2.0, phrases: []string{"curl", "wget", "http", "接口", "请求", "下载", "invoke-webrequest", "ping"}},
 	// 37: Environment / PATH / config
@@ -214,6 +214,15 @@ var builtinConcepts = []conceptSpec{
 	{id: 52, weight: 0.9, phrases: []string{"rust", "cargo", "cargo.toml", "cargo test", "cargo build", "cargo run"}},
 	// 53: macOS / Linux package cache & maintenance
 	{id: 53, weight: 2.0, phrases: []string{"brew cleanup", "brew list", "apt autoremove", "清理缓存", "清理依赖", "已安装软件", "软件列表"}},
+	// 54: Compression direction (create an archive) — kept separate from 55 so
+	// "压缩" can never resolve to an extract command.
+	{id: 54, weight: 2.6, phrases: []string{
+		"压缩", "打包", "做成压缩包", "创建压缩包", "compress", "pack", "zip -r", "tar czvf",
+	}},
+	// 55: Extraction direction (open an archive).
+	{id: 55, weight: 2.6, phrases: []string{
+		"解压", "解压缩", "展开压缩包", "untar", "unzip", "extract", "tar xzvf",
+	}},
 }
 
 // knownCLITokens are common command tokens used for fast edit-distance typo recovery.
