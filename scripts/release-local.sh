@@ -132,7 +132,7 @@ build_unix_release() {
 
   GOOS="${goos}" GOARCH="${goarch}" CGO_ENABLED=0 \
     "${GO_CMD}" build -trimpath \
-      -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=${VERSION} -X github.com/sanqiu/cliai/internal/app.Commit=${COMMIT} -X github.com/sanqiu/cliai/internal/app.BuildDate=${BUILD_DATE}" \
+      -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=${VERSION} -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${COMMIT} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=${BUILD_DATE}" \
       -o "${build_output}" .
 
   cp "${ROOT_DIR}/scripts/install-unix.sh" "${asset_root}/scripts/install-unix.sh"

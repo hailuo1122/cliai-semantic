@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 func TestDetectPackageManagerAcrossLinuxDistrosAndMacOS(t *testing.T) {

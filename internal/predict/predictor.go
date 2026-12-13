@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/sanqiu/cliai/internal/history"
-	"github.com/sanqiu/cliai/internal/project"
-	"github.com/sanqiu/cliai/internal/semantic"
+	"github.com/hailuo1122/cliai-semantic/internal/history"
+	"github.com/hailuo1122/cliai-semantic/internal/project"
+	"github.com/hailuo1122/cliai-semantic/internal/semantic"
 )
 
 type Candidate struct {
@@ -486,7 +486,9 @@ func generateProjectCandidates(intent Intent, shell string, ctx project.Context)
 		result = append(result, Candidate{Command: "cargo build", Reason: "rust project detected in current directory", Source: "context", Score: 126, Risk: riskLevel("cargo build")})
 	}
 
-	if containsAny(norm, "docker", "容器", "启动服务", "compose up") && contains(ctx.ProjectTypes, "docker") {
+	// Only propose "compose up" when the user actually asked to start something.
+	// Merely mentioning containers ("把这堆容器全停了") must never surface a start command.
+	if intent.Kind == IntentStartProject && contains(ctx.ProjectTypes, "docker") && containsAny(norm, "docker", "容器", "启动服务", "compose up") {
 		result = append(result, Candidate{Command: "docker compose up -d", Reason: "docker project files detected in current directory", Source: "context", Score: 126, Risk: riskLevel("docker compose up -d")})
 	}
 
@@ -775,10 +777,14 @@ func looksNaturalLanguage(query string) bool {
 	return strings.Contains(query, " ")
 }
 
+// normalizeReplacer is package-level so the hot path (this function is called
+// from every builtin / history / segment loop iteration) stops allocating a
+// fresh Replacer on each call.
+var normalizeReplacer = strings.NewReplacer("\\", " ", "/", " ", "_", " ", "-", " ")
+
 func normalize(in string) string {
 	in = strings.ToLower(strings.TrimSpace(in))
-	replacer := strings.NewReplacer("\\", " ", "/", " ", "_", " ", "-", " ")
-	in = replacer.Replace(in)
+	in = normalizeReplacer.Replace(in)
 	return strings.Join(strings.Fields(in), " ")
 }
 

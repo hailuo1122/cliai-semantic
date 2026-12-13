@@ -47,7 +47,7 @@ jobs:
           $assetRoot = Join-Path "dist" "${{ matrix.asset_dir }}"
           New-Item -ItemType Directory -Path $assetRoot -Force | Out-Null
           $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-          go build -trimpath -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=${{ github.ref_name }} -X github.com/sanqiu/cliai/internal/app.Commit=${{ github.sha }} -X github.com/sanqiu/cliai/internal/app.BuildDate=$buildDate" -o (Join-Path $assetRoot "cliai.exe") .
+          go build -trimpath -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=${{ github.ref_name }} -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${{ github.sha }} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=$buildDate" -o (Join-Path $assetRoot "cliai.exe") .
 
       - name: Stage PowerShell predictor assets
         shell: pwsh
@@ -118,11 +118,11 @@ jobs:
           mkdir -p dist/linux-amd64 dist/linux-arm64
 
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
-            go build -trimpath -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=${GITHUB_REF_NAME} -X github.com/sanqiu/cliai/internal/app.Commit=${GITHUB_SHA} -X github.com/sanqiu/cliai/internal/app.BuildDate=${build_date}" \
+            go build -trimpath -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=${GITHUB_REF_NAME} -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${GITHUB_SHA} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=${build_date}" \
             -o dist/linux-amd64/cliai .
 
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
-            go build -trimpath -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=${GITHUB_REF_NAME} -X github.com/sanqiu/cliai/internal/app.Commit=${GITHUB_SHA} -X github.com/sanqiu/cliai/internal/app.BuildDate=${build_date}" \
+            go build -trimpath -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=${GITHUB_REF_NAME} -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${GITHUB_SHA} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=${build_date}" \
             -o dist/linux-arm64/cliai .
 
       - name: Build Debian packages
@@ -311,7 +311,7 @@ jobs:
           asset_root="dist/${{ matrix.asset_dir }}"
           mkdir -p "${asset_root}/scripts"
           build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          go build -trimpath -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=${{ github.ref_name }} -X github.com/sanqiu/cliai/internal/app.Commit=${{ github.sha }} -X github.com/sanqiu/cliai/internal/app.BuildDate=${build_date}" -o "${asset_root}/cliai" .
+          go build -trimpath -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=${{ github.ref_name }} -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${{ github.sha }} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=${build_date}" -o "${asset_root}/cliai" .
           cp scripts/install-unix.sh "${asset_root}/scripts/install-unix.sh"
           chmod 755 "${asset_root}/cliai" "${asset_root}/scripts/install-unix.sh"
 

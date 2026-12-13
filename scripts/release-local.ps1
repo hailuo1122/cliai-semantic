@@ -71,7 +71,7 @@ try {
     }
 
     $exe = Join-Path $assetRoot "cliai.exe"
-    go build -trimpath -ldflags "-s -w -X github.com/sanqiu/cliai/internal/app.Version=$Version -X github.com/sanqiu/cliai/internal/app.Commit=$commit -X github.com/sanqiu/cliai/internal/app.BuildDate=$buildDate" -o $exe .
+    go build -trimpath -ldflags "-s -w -X github.com/hailuo1122/cliai-semantic/internal/app.Version=$Version -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=$commit -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=$buildDate" -o $exe .
     $signArgs = @(
       "-NoProfile",
       "-ExecutionPolicy", "Bypass",

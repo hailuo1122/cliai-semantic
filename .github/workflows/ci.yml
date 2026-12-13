@@ -49,7 +49,7 @@ jobs:
           $binaryName = if ($IsWindows) { "cliai.exe" } else { "cliai" }
           $binaryPath = Join-Path "dist" $binaryName
           $buildDate = Get-Date -Format s
-          go build -trimpath -ldflags "-X github.com/sanqiu/cliai/internal/app.Version=ci -X github.com/sanqiu/cliai/internal/app.Commit=${env:GITHUB_SHA} -X github.com/sanqiu/cliai/internal/app.BuildDate=$buildDate" -o $binaryPath .
+          go build -trimpath -ldflags "-X github.com/hailuo1122/cliai-semantic/internal/app.Version=ci -X github.com/hailuo1122/cliai-semantic/internal/app.Commit=${env:GITHUB_SHA} -X github.com/hailuo1122/cliai-semantic/internal/app.BuildDate=$buildDate" -o $binaryPath .
 
       - name: Run selftest
         shell: pwsh

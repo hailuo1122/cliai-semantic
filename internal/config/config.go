@@ -167,6 +167,17 @@ func HistoryCachePath() (string, error) {
 	return filepath.Join(dir, "history_cache.json"), nil
 }
 
+// HistoryStampPath stores the size/mtime of the shell history file that the
+// cache was last built from. It lets the realtime path skip re-parsing a
+// multi-megabyte history file on every keystroke.
+func HistoryStampPath() (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "history_cache.stamp.json"), nil
+}
+
 func FeedbackPath() (string, error) {
 	dir, err := configDir()
 	if err != nil {

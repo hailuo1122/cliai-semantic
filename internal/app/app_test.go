@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sanqiu/cliai/internal/predict"
+	"github.com/hailuo1122/cliai-semantic/internal/predict"
 )
 
 type stubPredictorQueryService struct {

@@ -13,7 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/sanqiu/cliai/internal/config"
+	"github.com/hailuo1122/cliai-semantic/internal/config"
 )
 
 type Entry struct {
@@ -301,6 +301,46 @@ func LoadCache(path string) ([]Entry, error) {
 
 func SaveCache(path string, entries []Entry) error {
 	data, err := json.MarshalIndent(entries, "", "  ")
+	if err != nil {
+		return err
+	}
+	return config.WriteFileAtomic(path, data, 0o600)
+}
+
+// FileStamp identifies one exact revision of a shell history file (path, size
+// and modification time). Comparing stamps is a single stat() call, which is
+// orders of magnitude cheaper than re-parsing the history file itself.
+type FileStamp struct {
+	Path        string `json:"path"`
+	Size        int64  `json:"size"`
+	ModUnixNano int64  `json:"mod_unix_nano"`
+}
+
+// HistoryFileStamp returns the current stamp of the history file.
+func HistoryFileStamp(path string) (FileStamp, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return FileStamp{}, false
+	}
+	return FileStamp{Path: path, Size: info.Size(), ModUnixNano: info.ModTime().UnixNano()}, true
+}
+
+// LoadStamp reads the stamp persisted by the last import.
+func LoadStamp(path string) (FileStamp, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return FileStamp{}, false
+	}
+	var stamp FileStamp
+	if err := json.Unmarshal(data, &stamp); err != nil {
+		return FileStamp{}, false
+	}
+	return stamp, true
+}
+
+// SaveStamp persists the stamp of the history file that was just imported.
+func SaveStamp(path string, stamp FileStamp) error {
+	data, err := json.Marshal(stamp)
 	if err != nil {
 		return err
 	}
